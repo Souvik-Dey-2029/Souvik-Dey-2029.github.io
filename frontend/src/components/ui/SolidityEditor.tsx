@@ -1,86 +1,88 @@
 "use client";
 
-import React, { useRef, useEffect } from "react";
+import React from "react";
 import Editor, { OnMount } from "@monaco-editor/react";
 
 interface SolidityEditorProps {
-  code: string;
+  value: string;
   onChange?: (val: string | undefined) => void;
-  highlightLine?: number | null;
   readOnly?: boolean;
+  highlightLine?: number;
   height?: string;
+  className?: string;
 }
 
 export function SolidityEditor({
-  code,
+  value,
   onChange,
+  readOnly = false,
   highlightLine,
-  readOnly = true,
   height = "100%",
+  className = "",
 }: SolidityEditorProps) {
-  const editorRef = useRef<any>(null);
-
   const handleEditorDidMount: OnMount = (editor, monaco) => {
-    editorRef.current = editor;
-
-    // Define custom dark theme matching #0B0D12 / #11141B / #171B24
-    monaco.editor.defineTheme("exploitDark", {
+    // Define clean theme matching dark code panel
+    monaco.editor.defineTheme("exploit-dark", {
       base: "vs-dark",
       inherit: true,
       rules: [
-        { token: "comment", foreground: "636D83", fontStyle: "italic" },
-        { token: "keyword", foreground: "818CF8", fontStyle: "bold" },
-        { token: "string", foreground: "34D399" },
-        { token: "number", foreground: "F59E0B" },
-        { token: "type", foreground: "60A5FA" },
+        { token: "comment", foreground: "62665E", fontStyle: "italic" },
+        { token: "keyword", foreground: "B7F34A", fontStyle: "bold" },
+        { token: "string", foreground: "E8A317" },
+        { token: "number", foreground: "3B82F6" },
       ],
       colors: {
-        "editor.background": "#0E1118",
-        "editor.foreground": "#F4F6FA",
-        "editor.lineHighlightBackground": "#171B24",
-        "editorLineNumber.foreground": "#475266",
-        "editorLineNumber.activeForeground": "#818CF8",
-        "editor.selectionBackground": "#28314A",
+        "editor.background": "#1A1D15",
+        "editor.foreground": "#E8E5D8",
+        "editorLineNumber.foreground": "#62665E",
+        "editorLineNumber.activeForeground": "#B7F34A",
+        "editor.lineHighlightBackground": "#22251F",
+        "editorCursor.foreground": "#B7F34A",
       },
     });
-
-    monaco.editor.setTheme("exploitDark");
+    monaco.editor.setTheme("exploit-dark");
 
     if (highlightLine) {
       editor.revealLineInCenter(highlightLine);
-      editor.setPosition({ lineNumber: highlightLine, column: 1 });
+      editor.deltaDecorations(
+        [],
+        [
+          {
+            range: new monaco.Range(highlightLine, 1, highlightLine, 1),
+            options: {
+              isWholeLine: true,
+              className: "bg-er-danger/20 border-l-4 border-er-danger",
+            },
+          },
+        ]
+      );
     }
   };
 
-  useEffect(() => {
-    if (editorRef.current && highlightLine) {
-      editorRef.current.revealLineInCenter(highlightLine);
-      editorRef.current.setPosition({ lineNumber: highlightLine, column: 1 });
-    }
-  }, [highlightLine]);
-
   return (
-    <div className="w-full h-full border border-[#232836] rounded-md overflow-hidden bg-[#0E1118]">
+    <div
+      className={`relative border-2 border-er-border rounded-er-md overflow-hidden bg-er-code-bg ${className}`}
+      style={{ height }}
+    >
       <Editor
-        height={height}
+        height="100%"
         defaultLanguage="sol"
-        language="sol"
-        value={code}
+        value={value}
         onChange={onChange}
         onMount={handleEditorDidMount}
         theme="vs-dark"
         options={{
           readOnly,
-          minimap: { enabled: true, maxColumn: 40 },
+          minimap: { enabled: false },
           fontSize: 13,
           lineNumbers: "on",
           scrollBeyondLastLine: false,
-          automaticLayout: true,
-          fontFamily: "'Geist Mono', Menlo, Monaco, 'Courier New', monospace",
+          fontFamily: "var(--font-jetbrains-mono), monospace",
           renderLineHighlight: "all",
+          tabSize: 4,
+          automaticLayout: true,
         }}
       />
     </div>
   );
 }
-

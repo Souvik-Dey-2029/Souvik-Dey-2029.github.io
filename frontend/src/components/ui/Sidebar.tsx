@@ -8,27 +8,19 @@ import {
   FolderGit2,
   Activity,
   AlertTriangle,
+  Code2,
   Database,
   Settings,
-  PlusCircle,
-  FileCode2,
+  Zap,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
 
-interface NavItem {
-  name: string;
-  href: string;
-  icon: React.ComponentType<{ className?: string }>;
-  isPlaceholder?: boolean;
-}
-
-const navItems: NavItem[] = [
+const navigationItems = [
   { name: "Overview", href: "/dashboard", icon: LayoutDashboard },
   { name: "Projects", href: "/projects", icon: FolderGit2 },
   { name: "Analyses", href: "/analyses", icon: Activity },
-  { name: "Security Findings", href: "/findings", icon: AlertTriangle },
-  { name: "Contract Workspace", href: "/workspace", icon: FileCode2 },
-  { name: "Knowledge Base", href: "/knowledge-base", icon: Database, isPlaceholder: true },
+  { name: "Findings", href: "/findings", icon: AlertTriangle, badge: "3" },
+  { name: "Contract Workspace", href: "/workspace", icon: Code2 },
+  { name: "Exploit Corpus", href: "/knowledge-base", icon: Database },
   { name: "Settings", href: "/settings", icon: Settings },
 ];
 
@@ -36,68 +28,63 @@ export function Sidebar() {
   const pathname = usePathname();
 
   return (
-    <aside className="w-64 border-r border-[#232836] bg-[#0B0D12] flex flex-col justify-between p-4 shrink-0 h-[calc(100vh-3.5rem)] sticky top-14">
-      <div className="space-y-6">
-        <div>
-          <Link
-            href="/analyses/new"
-            className="w-full flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium py-2 px-3 rounded-md transition-colors shadow-sm"
-          >
-            <PlusCircle className="w-4 h-4" />
-            New Security Analysis
-          </Link>
+    <aside className="w-60 border-r-2 border-er-border bg-er-surface-alt flex flex-col justify-between shrink-0 min-h-[calc(100vh-3.5rem)]">
+      <div className="p-3 space-y-1">
+        <div className="px-3 py-2 text-[11px] font-mono font-bold uppercase tracking-wider text-er-text-secondary">
+          Navigation
         </div>
 
-        <nav className="space-y-1">
-          <p className="text-[11px] font-mono uppercase text-[#929BAA] px-3 pb-2 tracking-wider">
-            Investigation
-          </p>
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const isActive =
-              pathname === item.href ||
-              (item.href !== "/dashboard" && pathname?.startsWith(item.href));
+        {navigationItems.map((item) => {
+          const Icon = item.icon;
+          const isActive =
+            pathname === item.href ||
+            (item.href !== "/dashboard" && pathname.startsWith(item.href));
 
-            return (
-              <Link
-                key={item.name}
-                href={item.href}
-                className={cn(
-                  "flex items-center justify-between px-3 py-2 rounded-md text-xs font-medium transition-colors group",
-                  isActive
-                    ? "bg-[#171B24] text-[#F4F6FA] border border-[#232836]"
-                    : "text-[#929BAA] hover:bg-[#11141B] hover:text-[#F4F6FA]"
-                )}
-              >
-                <div className="flex items-center gap-2.5">
-                  <Icon
-                    className={cn(
-                      "w-4 h-4",
-                      isActive
-                        ? "text-indigo-400"
-                        : "text-[#929BAA] group-hover:text-[#F4F6FA]"
-                    )}
-                  />
-                  <span>{item.name}</span>
-                </div>
-                {item.isPlaceholder && (
-                  <span className="text-[9px] font-mono uppercase bg-[#171B24] border border-[#232836] text-[#929BAA] px-1.5 py-0.2 rounded">
-                    Soon
-                  </span>
-                )}
-              </Link>
-            );
-          })}
-        </nav>
+          return (
+            <Link
+              key={item.name}
+              href={item.href}
+              className={`flex items-center justify-between px-3 py-2 rounded-er-md text-xs font-semibold border-2 transition-all ${
+                isActive
+                  ? "bg-er-accent text-er-text border-er-border shadow-er-sm"
+                  : "bg-transparent text-er-text-secondary border-transparent hover:bg-er-surface hover:text-er-text hover:border-er-border/40"
+              }`}
+            >
+              <div className="flex items-center gap-2.5">
+                <Icon className={`w-4 h-4 ${isActive ? "text-er-text" : "text-er-text-secondary"}`} />
+                <span>{item.name}</span>
+              </div>
+              {item.badge && (
+                <span
+                  className={`text-[10px] font-mono font-bold px-1.5 py-0.2 rounded-er-sm border ${
+                    isActive
+                      ? "bg-er-surface text-er-text border-er-border"
+                      : "bg-er-danger text-white border-er-border"
+                  }`}
+                >
+                  {item.badge}
+                </span>
+              )}
+            </Link>
+          );
+        })}
       </div>
 
-      <div className="p-3 bg-[#11141B] border border-[#232836] rounded-md text-xs">
-        <p className="text-[#F4F6FA] font-medium text-xs">ExploitReplay Engine</p>
-        <p className="text-[11px] text-[#929BAA] mt-0.5">
-          v1.0.0-foundation
-        </p>
+      {/* User / Plan Info Footer */}
+      <div className="p-3 border-t-2 border-er-border bg-er-surface">
+        <div className="p-2.5 rounded-er-md border-2 border-er-border bg-er-surface-alt flex items-center justify-between shadow-er-sm">
+          <div className="flex items-center gap-2">
+            <div className="w-7 h-7 rounded-er-sm bg-er-accent border border-er-border flex items-center justify-center text-er-text font-bold text-xs">
+              <Zap className="w-3.5 h-3.5" />
+            </div>
+            <div>
+              <div className="text-xs font-bold text-er-text">Exploit Dev</div>
+              <div className="text-[10px] font-mono text-er-text-secondary">Pro Plan</div>
+            </div>
+          </div>
+          <span className="w-2 h-2 rounded-full bg-er-accent-dark" />
+        </div>
       </div>
     </aside>
   );
 }
-

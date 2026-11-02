@@ -2,47 +2,253 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ============================================
+   ExploitReplay — Design Tokens & Global Styles
+   Neo-Brutalist + Editorial Technical Design
+   ============================================ */
+
 :root {
-  --background: #0B0D12;
-  --secondary-bg: #11141B;
-  --surface: #171B24;
-  --surface-hover: #1E232F;
-  --border: #232836;
-  --primary-text: #F4F6FA;
-  --secondary-text: #929BAA;
-  --accent: #6366F1;
-  --accent-hover: #4F46E5;
+  /* Primary Palette */
+  --er-bg: #F3F0E7;
+  --er-surface: #FAF8F1;
+  --er-surface-alt: #E9E6DC;
+  --er-text: #171A17;
+  --er-text-secondary: #62665E;
+
+  /* Accent */
+  --er-accent: #B7F34A;
+  --er-accent-dark: #86B92D;
+  --er-accent-glow: rgba(183, 243, 74, 0.15);
+
+  /* Status */
+  --er-danger: #E5483F;
+  --er-danger-surface: #FCE4E0;
+  --er-warning: #E8A317;
+  --er-warning-surface: #FEF3D5;
+  --er-info: #3B82F6;
+  --er-info-surface: #DBEAFE;
+
+  /* Structural */
+  --er-border: #22251F;
+  --er-border-muted: #D5D1C5;
+  --er-code-bg: #1A1D15;
+  --er-code-text: #E8E5D8;
+
+  /* Shadows */
+  --er-shadow-sm: 3px 3px 0 #22251F;
+  --er-shadow-md: 4px 4px 0 #22251F;
+  --er-shadow-lg: 6px 6px 0 #22251F;
+  --er-shadow-accent: 4px 4px 0 #86B92D;
+
+  /* Radii */
+  --er-radius-sm: 4px;
+  --er-radius-md: 6px;
+  --er-radius-lg: 8px;
+}
+
+/* ============================================
+   Base Styles
+   ============================================ */
+
+* {
+  box-sizing: border-box;
 }
 
 body {
-  background-color: #0B0D12;
-  color: #F4F6FA;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  background-color: var(--er-bg);
+  color: var(--er-text);
   min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-/* Custom scrollbars for technical code workspace */
+::selection {
+  background-color: var(--er-accent);
+  color: var(--er-text);
+}
+
+/* ============================================
+   Scrollbar (Subtle)
+   ============================================ */
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #0B0D12;
+  background: var(--er-bg);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #232836;
+  background: var(--er-border-muted);
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #32384A;
+  background: var(--er-text-secondary);
 }
 
-/* Glassmorphism utility */
-.glass-panel {
-  background: rgba(23, 27, 36, 0.7);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(35, 40, 54, 0.8);
+/* ============================================
+   Skeleton Shimmer
+   ============================================ */
+
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--er-surface-alt) 25%,
+    var(--er-surface) 50%,
+    var(--er-surface-alt) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.5s ease-in-out infinite;
 }
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+/* ============================================
+   Focus Ring
+   ============================================ */
+
+.focus-ring {
+  outline: none;
+}
+
+.focus-ring:focus-visible {
+  outline: 2px solid var(--er-accent);
+  outline-offset: 2px;
+}
+
+/* ============================================
+   Neo-Brutalist Card Base
+   ============================================ */
+
+.neo-card {
+  background: var(--er-surface);
+  border: 2px solid var(--er-border);
+  border-radius: var(--er-radius-lg);
+  box-shadow: var(--er-shadow-md);
+  transition: transform 200ms ease, box-shadow 200ms ease;
+}
+
+.neo-card:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: var(--er-shadow-lg);
+}
+
+.neo-card:active {
+  transform: translate(0, 0);
+  box-shadow: var(--er-shadow-sm);
+}
+
+/* ============================================
+   Neo-Brutalist Button Base
+   ============================================ */
+
+.neo-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-weight: 600;
+  border: 2px solid var(--er-border);
+  border-radius: var(--er-radius-md);
+  box-shadow: var(--er-shadow-md);
+  transition: transform 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+  cursor: pointer;
+  user-select: none;
+}
+
+.neo-btn:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: var(--er-shadow-hover, var(--er-shadow-lg));
+}
+
+.neo-btn:active {
+  transform: translate(0, 0);
+  box-shadow: 2px 2px 0 var(--er-border);
+}
+
+.neo-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: var(--er-shadow-sm);
+}
+
+/* ============================================
+   Code Block
+   ============================================ */
+
+.code-block {
+  background: var(--er-code-bg);
+  color: var(--er-code-text);
+  border: 2px solid var(--er-border);
+  border-radius: var(--er-radius-lg);
+  font-family: var(--font-jetbrains-mono), monospace;
+}
+
+/* ============================================
+   Cursor Glow (desktop only)
+   ============================================ */
+
+.cursor-glow {
+  pointer-events: none;
+  position: fixed;
+  width: 400px;
+  height: 400px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--er-accent-glow) 0%, transparent 70%);
+  opacity: 0.08;
+  z-index: 0;
+  transition: opacity 300ms ease;
+}
+
+@media (pointer: coarse) {
+  .cursor-glow {
+    display: none;
+  }
+}
+
+/* ============================================
+   Reduced Motion
+   ============================================ */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .skeleton {
+    animation: none;
+    background: var(--er-surface-alt);
+  }
+
+  .cursor-glow {
+    display: none;
+  }
+}
+
+/* ============================================
+   Utility Classes
+   ============================================ */
+
+.text-balance {
+  text-wrap: balance;
+}
+
+.stagger-1 { animation-delay: 60ms; }
+.stagger-2 { animation-delay: 120ms; }
+.stagger-3 { animation-delay: 180ms; }
+.stagger-4 { animation-delay: 240ms; }
+.stagger-5 { animation-delay: 300ms; }
+.stagger-6 { animation-delay: 360ms; }
+.stagger-7 { animation-delay: 420ms; }
+.stagger-8 { animation-delay: 480ms; }

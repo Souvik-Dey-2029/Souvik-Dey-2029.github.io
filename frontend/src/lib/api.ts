@@ -283,3 +283,33 @@ export const api = {
     return apiRequest<PaymentEntitlement>("/api/v1/payments/entitlements");
   },
 };
+
+// Named exports for convenient direct destructuring
+export const {
+  checkHealth,
+  getProjects,
+  createProject,
+  getProject,
+  updateProject,
+  deleteProject,
+  uploadContract,
+  getContract,
+  getProjectContracts,
+  createAnalysis,
+  getAnalyses,
+  getAnalysisStatus,
+  getFindings,
+  getFinding,
+  updateFindingStatus,
+  getInvestigation,
+  getReport,
+  getIncidents,
+  getIncident,
+  retrieveIncidents,
+  executeReplay,
+  getReplay,
+  verifyPatch,
+  createPaymentOrder,
+  capturePaymentOrder,
+  getEntitlements,
+} = api;

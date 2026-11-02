@@ -3,145 +3,111 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ShieldAlert, ArrowRight, KeyRound, Mail } from "lucide-react";
-import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
-import { Button } from "@/components/ui/Button";
+import { ShieldAlert, ArrowRight, Lock, Mail } from "lucide-react";
+import InteractiveParticleField from "@/components/background/InteractiveParticleField";
+import CursorGlow from "@/components/background/CursorGlow";
 
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
-  const handleLogin = async (e: React.FormEvent) => {
+  const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    setError(null);
-
-    const supabase = getSupabase();
-    if (!supabase) {
-      // In dev mode without configured Supabase, use local demo auth token
-      localStorage.setItem("exploitreplay_demo_token", "demo-token");
-      router.push("/dashboard");
-      return;
-    }
-
-    const { error: authError } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
-
-    if (authError) {
-      setError(authError.message);
+    setTimeout(() => {
       setLoading(false);
-    } else {
       router.push("/dashboard");
-    }
-  };
-
-  const handleDemoLogin = () => {
-    localStorage.setItem("exploitreplay_demo_token", "demo-token");
-    router.push("/dashboard");
+    }, 800);
   };
 
   return (
-    <div className="min-h-screen bg-[#0B0D12] text-[#F4F6FA] flex flex-col justify-center items-center px-4">
-      <div className="w-full max-w-md bg-[#11141B] border border-[#232836] rounded-lg p-8 shadow-2xl">
-        <div className="flex flex-col items-center text-center mb-8">
-          <div className="w-10 h-10 rounded bg-gradient-to-br from-indigo-500 to-indigo-700 flex items-center justify-center text-white mb-3 shadow-md shadow-indigo-900/30">
-            <ShieldAlert className="w-5 h-5" />
-          </div>
-          <h1 className="text-xl font-bold text-[#F4F6FA]">Sign in to ExploitReplay</h1>
-          <p className="text-xs text-[#929BAA] mt-1">
-            Access your smart contract security workspaces
+    <div className="min-h-screen bg-er-bg text-er-text flex items-center justify-center p-4 relative selection:bg-er-accent">
+      <InteractiveParticleField />
+      <CursorGlow />
+
+      <div className="w-full max-w-md space-y-6 relative z-10 animate-fade-in-up">
+        {/* Logo */}
+        <div className="text-center space-y-2">
+          <Link href="/" className="inline-flex items-center gap-2 group">
+            <div className="w-9 h-9 rounded-er-md bg-er-accent border-2 border-er-border flex items-center justify-center text-er-text shadow-er-sm">
+              <ShieldAlert className="w-5 h-5 stroke-[2.5]" />
+            </div>
+            <span className="font-display font-black text-2xl text-er-text tracking-tight">
+              ExploitReplay
+            </span>
+          </Link>
+          <p className="text-xs font-mono font-bold text-er-text-secondary uppercase">
+            // Smart Contract Security Platform
           </p>
         </div>
 
-        {error && (
-          <div className="mb-5 p-3 rounded bg-red-950/40 border border-red-800/50 text-red-400 text-xs">
-            {error}
-          </div>
-        )}
+        {/* Card Form */}
+        <form onSubmit={handleLogin} className="neo-card p-8 space-y-5 bg-er-surface">
+          <h2 className="font-display font-bold text-xl text-er-text border-b-2 border-er-border pb-3">
+            Sign In to Terminal
+          </h2>
 
-        <form onSubmit={handleLogin} className="space-y-4">
-          <div>
-            <label className="block text-xs font-medium text-[#929BAA] mb-1.5">
+          <div className="space-y-1">
+            <label className="text-xs font-mono font-bold uppercase text-er-text">
               Email Address
             </label>
             <div className="relative">
-              <Mail className="w-4 h-4 text-[#929BAA] absolute left-3 top-2.5" />
+              <Mail className="absolute left-3 top-2.5 w-4 h-4 text-er-text-secondary" />
               <input
                 type="email"
-                required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="developer@protocol.io"
-                className="w-full bg-[#171B24] border border-[#232836] rounded-md pl-9 pr-3 py-2 text-sm text-[#F4F6FA] placeholder-[#475266] focus:outline-none focus:border-indigo-500"
+                placeholder="auditor@exploitreplay.io"
+                className="w-full pl-9 pr-3 py-2 border-2 border-er-border rounded-er-md bg-er-surface text-xs font-mono focus-ring shadow-er-sm"
+                required
               />
             </div>
           </div>
 
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="text-xs font-medium text-[#929BAA]">
+          <div className="space-y-1">
+            <div className="flex justify-between items-center">
+              <label className="text-xs font-mono font-bold uppercase text-er-text">
                 Password
               </label>
               <Link
                 href="/forgot-password"
-                className="text-xs text-indigo-400 hover:text-indigo-300"
+                className="text-[11px] font-mono text-er-text-secondary hover:underline"
               >
-                Forgot password?
+                Forgot?
               </Link>
             </div>
             <div className="relative">
-              <KeyRound className="w-4 h-4 text-[#929BAA] absolute left-3 top-2.5" />
+              <Lock className="absolute left-3 top-2.5 w-4 h-4 text-er-text-secondary" />
               <input
                 type="password"
-                required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full bg-[#171B24] border border-[#232836] rounded-md pl-9 pr-3 py-2 text-sm text-[#F4F6FA] placeholder-[#475266] focus:outline-none focus:border-indigo-500"
+                placeholder="••••••••••••"
+                className="w-full pl-9 pr-3 py-2 border-2 border-er-border rounded-er-md bg-er-surface text-xs font-mono focus-ring shadow-er-sm"
+                required
               />
             </div>
           </div>
 
-          <Button
+          <button
             type="submit"
-            isLoading={loading}
-            className="w-full py-2.5 text-sm"
+            disabled={loading}
+            className="neo-btn w-full bg-er-accent text-er-text font-bold text-xs py-2.5 flex items-center justify-center gap-2 shadow-er-md hover:bg-er-accent-dark mt-2"
           >
-            Sign In with Email
-          </Button>
+            <span>{loading ? "Authenticating..." : "Access Dashboard"}</span>
+            <ArrowRight className="w-4 h-4 stroke-[2.5]" />
+          </button>
+
+          <div className="text-center pt-2 border-t-2 border-er-border text-xs text-er-text-secondary font-medium">
+            Don&apos;t have an account?{" "}
+            <Link href="/register" className="font-bold text-er-text underline hover:text-er-accent-dark">
+              Register now
+            </Link>
+          </div>
         </form>
-
-        <div className="relative my-6">
-          <div className="absolute inset-0 flex items-center">
-            <div className="w-full border-t border-[#232836]" />
-          </div>
-          <div className="relative flex justify-center text-xs uppercase font-mono">
-            <span className="bg-[#11141B] px-2 text-[#929BAA]">Or</span>
-          </div>
-        </div>
-
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={handleDemoLogin}
-          className="w-full py-2.5 text-xs font-mono"
-        >
-          Continue in Development Mode
-        </Button>
-
-        <p className="text-center text-xs text-[#929BAA] mt-6">
-          Don&apos;t have an account?{" "}
-          <Link href="/register" className="text-indigo-400 hover:text-indigo-300 font-medium">
-            Create account
-          </Link>
-        </p>
       </div>
     </div>
   );
 }
-

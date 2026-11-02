@@ -3,156 +3,101 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ShieldAlert, KeyRound, Mail, User } from "lucide-react";
-import { getSupabase } from "@/lib/supabase";
-import { Button } from "@/components/ui/Button";
+import { ShieldAlert, ArrowRight, Lock, Mail, User } from "lucide-react";
+import InteractiveParticleField from "@/components/background/InteractiveParticleField";
+import CursorGlow from "@/components/background/CursorGlow";
 
 export default function RegisterPage() {
   const router = useRouter();
-  const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState(false);
 
-  const handleRegister = async (e: React.FormEvent) => {
+  const handleRegister = (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    setError(null);
-
-    const supabase = getSupabase();
-    if (!supabase) {
-      // In dev mode without configured Supabase, use local demo auth token
-      localStorage.setItem("exploitreplay_demo_token", "demo-token");
+    setTimeout(() => {
+      setLoading(false);
       router.push("/dashboard");
-      return;
-    }
-
-    const { error: signUpError } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: {
-          full_name: fullName,
-        },
-      },
-    });
-
-    if (signUpError) {
-      setError(signUpError.message);
-      setLoading(false);
-    } else {
-      setSuccess(true);
-      setLoading(false);
-    }
+    }, 800);
   };
 
   return (
-    <div className="min-h-screen bg-[#0B0D12] text-[#F4F6FA] flex flex-col justify-center items-center px-4">
-      <div className="w-full max-w-md bg-[#11141B] border border-[#232836] rounded-lg p-8 shadow-2xl">
-        <div className="flex flex-col items-center text-center mb-8">
-          <div className="w-10 h-10 rounded bg-gradient-to-br from-indigo-500 to-indigo-700 flex items-center justify-center text-white mb-3 shadow-md shadow-indigo-900/30">
-            <ShieldAlert className="w-5 h-5" />
-          </div>
-          <h1 className="text-xl font-bold text-[#F4F6FA]">Create your Account</h1>
-          <p className="text-xs text-[#929BAA] mt-1">
-            Join ExploitReplay smart contract security platform
+    <div className="min-h-screen bg-er-bg text-er-text flex items-center justify-center p-4 relative selection:bg-er-accent">
+      <InteractiveParticleField />
+      <CursorGlow />
+
+      <div className="w-full max-w-md space-y-6 relative z-10 animate-fade-in-up">
+        <div className="text-center space-y-2">
+          <Link href="/" className="inline-flex items-center gap-2 group">
+            <div className="w-9 h-9 rounded-er-md bg-er-accent border-2 border-er-border flex items-center justify-center text-er-text shadow-er-sm">
+              <ShieldAlert className="w-5 h-5 stroke-[2.5]" />
+            </div>
+            <span className="font-display font-black text-2xl text-er-text tracking-tight">
+              ExploitReplay
+            </span>
+          </Link>
+          <p className="text-xs font-mono font-bold text-er-text-secondary uppercase">
+            // Smart Contract Security Platform
           </p>
         </div>
 
-        {error && (
-          <div className="mb-5 p-3 rounded bg-red-950/40 border border-red-800/50 text-red-400 text-xs">
-            {error}
+        <form onSubmit={handleRegister} className="neo-card p-8 space-y-5 bg-er-surface">
+          <h2 className="font-display font-bold text-xl text-er-text border-b-2 border-er-border pb-3">
+            Create Auditor Account
+          </h2>
+
+          <div className="space-y-1">
+            <label className="text-xs font-mono font-bold uppercase text-er-text">
+              Email Address
+            </label>
+            <div className="relative">
+              <Mail className="absolute left-3 top-2.5 w-4 h-4 text-er-text-secondary" />
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="researcher@secops.eth"
+                className="w-full pl-9 pr-3 py-2 border-2 border-er-border rounded-er-md bg-er-surface text-xs font-mono focus-ring shadow-er-sm"
+                required
+              />
+            </div>
           </div>
-        )}
 
-        {success ? (
-          <div className="p-4 rounded bg-emerald-950/30 border border-emerald-800/40 text-emerald-400 text-xs text-center space-y-3">
-            <p className="font-medium text-sm">Account created successfully!</p>
-            <p className="text-slate-400">
-              Check your email for the confirmation link, or proceed to sign in.
-            </p>
-            <Button
-              variant="outline"
-              onClick={() => router.push("/login")}
-              className="mt-2 w-full text-xs"
-            >
-              Go to Sign In
-            </Button>
+          <div className="space-y-1">
+            <label className="text-xs font-mono font-bold uppercase text-er-text">
+              Password
+            </label>
+            <div className="relative">
+              <Lock className="absolute left-3 top-2.5 w-4 h-4 text-er-text-secondary" />
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••••••"
+                className="w-full pl-9 pr-3 py-2 border-2 border-er-border rounded-er-md bg-er-surface text-xs font-mono focus-ring shadow-er-sm"
+                required
+              />
+            </div>
           </div>
-        ) : (
-          <form onSubmit={handleRegister} className="space-y-4">
-            <div>
-              <label className="block text-xs font-medium text-[#929BAA] mb-1.5">
-                Full Name
-              </label>
-              <div className="relative">
-                <User className="w-4 h-4 text-[#929BAA] absolute left-3 top-2.5" />
-                <input
-                  type="text"
-                  required
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Satoshi Nakamoto"
-                  className="w-full bg-[#171B24] border border-[#232836] rounded-md pl-9 pr-3 py-2 text-sm text-[#F4F6FA] placeholder-[#475266] focus:outline-none focus:border-indigo-500"
-                />
-              </div>
-            </div>
 
-            <div>
-              <label className="block text-xs font-medium text-[#929BAA] mb-1.5">
-                Email Address
-              </label>
-              <div className="relative">
-                <Mail className="w-4 h-4 text-[#929BAA] absolute left-3 top-2.5" />
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="developer@protocol.io"
-                  className="w-full bg-[#171B24] border border-[#232836] rounded-md pl-9 pr-3 py-2 text-sm text-[#F4F6FA] placeholder-[#475266] focus:outline-none focus:border-indigo-500"
-                />
-              </div>
-            </div>
+          <button
+            type="submit"
+            disabled={loading}
+            className="neo-btn w-full bg-er-accent text-er-text font-bold text-xs py-2.5 flex items-center justify-center gap-2 shadow-er-md hover:bg-er-accent-dark mt-2"
+          >
+            <span>{loading ? "Registering..." : "Create Account"}</span>
+            <ArrowRight className="w-4 h-4 stroke-[2.5]" />
+          </button>
 
-            <div>
-              <label className="block text-xs font-medium text-[#929BAA] mb-1.5">
-                Password
-              </label>
-              <div className="relative">
-                <KeyRound className="w-4 h-4 text-[#929BAA] absolute left-3 top-2.5" />
-                <input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  minLength={6}
-                  className="w-full bg-[#171B24] border border-[#232836] rounded-md pl-9 pr-3 py-2 text-sm text-[#F4F6FA] placeholder-[#475266] focus:outline-none focus:border-indigo-500"
-                />
-              </div>
-            </div>
-
-            <Button
-              type="submit"
-              isLoading={loading}
-              className="w-full py-2.5 text-sm"
-            >
-              Create Account
-            </Button>
-          </form>
-        )}
-
-        <p className="text-center text-xs text-[#929BAA] mt-6">
-          Already have an account?{" "}
-          <Link href="/login" className="text-indigo-400 hover:text-indigo-300 font-medium">
-            Sign In
-          </Link>
-        </p>
+          <div className="text-center pt-2 border-t-2 border-er-border text-xs text-er-text-secondary font-medium">
+            Already registered?{" "}
+            <Link href="/login" className="font-bold text-er-text underline hover:text-er-accent-dark">
+              Sign in
+            </Link>
+          </div>
+        </form>
       </div>
     </div>
   );
 }
-

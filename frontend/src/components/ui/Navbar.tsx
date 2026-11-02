@@ -1,74 +1,65 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React from "react";
 import Link from "next/link";
-import { ShieldAlert, Terminal, CheckCircle2, AlertCircle, ArrowUpRight } from "lucide-react";
-import { api } from "@/lib/api";
+import { usePathname } from "next/navigation";
+import {
+  ShieldAlert,
+  Search,
+  Bell,
+  Play,
+  Terminal,
+} from "lucide-react";
 
-export function Navbar() {
-  const [backendHealthy, setBackendHealthy] = useState<boolean | null>(null);
+interface NavbarProps {
+  onSearchClick?: () => void;
+}
 
-  useEffect(() => {
-    api.checkHealth()
-      .then((res) => setBackendHealthy(res.status === "healthy"))
-      .catch(() => setBackendHealthy(false));
-  }, []);
+export function Navbar({ onSearchClick }: NavbarProps) {
+  const pathname = usePathname();
 
   return (
-    <header className="h-14 border-b border-[#232836] bg-[#0B0D12]/90 backdrop-blur-md sticky top-0 z-40 px-6 flex items-center justify-between">
-      <div className="flex items-center gap-6">
+    <header className="h-14 border-b-2 border-er-border bg-er-surface sticky top-0 z-40 px-4 md:px-6 flex items-center justify-between">
+      {/* Brand */}
+      <div className="flex items-center gap-3">
         <Link href="/" className="flex items-center gap-2.5 group">
-          <div className="w-8 h-8 rounded bg-gradient-to-br from-indigo-500 to-indigo-700 flex items-center justify-center text-white shadow-md shadow-indigo-900/30">
-            <ShieldAlert className="w-4 h-4" />
+          <div className="w-8 h-8 rounded-er-md bg-er-accent border-2 border-er-border flex items-center justify-center text-er-text shadow-er-sm">
+            <ShieldAlert className="w-4 h-4 stroke-[2.5]" />
           </div>
           <div className="flex items-baseline gap-1.5">
-            <span className="font-semibold text-base text-[#F4F6FA] tracking-tight group-hover:text-indigo-400 transition-colors">
+            <span className="font-display font-bold text-lg text-er-text tracking-tight">
               ExploitReplay
             </span>
-            <span className="text-[10px] font-mono uppercase bg-[#171B24] border border-[#232836] text-[#929BAA] px-1.5 py-0.5 rounded">
-              Beta
+            <span className="text-[10px] font-mono font-bold uppercase bg-er-surface-alt border border-er-border text-er-text px-1.5 py-0.2 rounded-er-sm">
+              BETA
             </span>
           </div>
         </Link>
-
-        {/* Backend health pill */}
-        <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-0.5 rounded text-[11px] font-mono border border-[#232836] bg-[#11141B] text-[#929BAA]">
-          <span
-            className={`w-2 h-2 rounded-full ${
-              backendHealthy === true
-                ? "bg-emerald-500 shadow-sm shadow-emerald-500/50"
-                : backendHealthy === false
-                ? "bg-red-500"
-                : "bg-amber-500 animate-pulse"
-            }`}
-          />
-          <span>Engine: {backendHealthy ? "Connected" : backendHealthy === false ? "Offline" : "Checking"}</span>
-        </div>
       </div>
 
+      {/* Global Actions */}
       <div className="flex items-center gap-3">
-        <Link
-          href="/dashboard"
-          className="text-xs text-[#929BAA] hover:text-[#F4F6FA] px-3 py-1.5 rounded transition-colors"
+        {/* Quick Search */}
+        <button
+          onClick={onSearchClick}
+          className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-er-md bg-er-surface-alt border-2 border-er-border text-xs text-er-text-secondary hover:text-er-text transition-colors shadow-er-sm"
         >
-          Workspace
-        </Link>
-        <Link
-          href="https://github.com"
-          target="_blank"
-          className="hidden md:flex items-center gap-1 text-xs text-[#929BAA] hover:text-[#F4F6FA] px-3 py-1.5 rounded transition-colors"
-        >
-          Docs <ArrowUpRight className="w-3 h-3" />
-        </Link>
+          <Search className="w-3.5 h-3.5" />
+          <span className="font-mono">Quick Search...</span>
+          <kbd className="text-[10px] bg-er-surface border border-er-border px-1 py-0.5 rounded font-mono">
+            ⌘K
+          </kbd>
+        </button>
+
+        {/* Action: New Scan / Analysis */}
         <Link
           href="/analyses/new"
-          className="text-xs font-medium bg-indigo-600 hover:bg-indigo-500 text-white px-3.5 py-1.5 rounded-md transition-colors shadow-sm flex items-center gap-1.5"
+          className="neo-btn bg-er-accent text-er-text text-xs px-3 py-1.5 font-bold"
         >
           <Terminal className="w-3.5 h-3.5" />
-          New Analysis
+          <span>New Analysis</span>
         </Link>
       </div>
     </header>
   );
 }
-

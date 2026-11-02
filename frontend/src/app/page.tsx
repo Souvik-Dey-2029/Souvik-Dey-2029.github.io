@@ -3,35 +3,43 @@ import Link from "next/link";
 import {
   ShieldAlert,
   Terminal,
-  History,
-  FileCode2,
-  Cpu,
-  ArrowRight,
   CheckCircle2,
   Database,
+  ArrowRight,
+  History,
   Layers,
   Bug,
-  AlertTriangle,
-  Play,
-  Search,
+  Cpu,
   ExternalLink,
 } from "lucide-react";
+import SecurityDataField from "@/components/background/SecurityDataField";
+import CustomCursor from "@/components/background/CustomCursor";
+import { AnimatedText } from "@/components/motion/AnimatedText";
+import { HeroTerminal3D } from "@/components/motion/HeroTerminal3D";
+import { MagneticButton } from "@/components/motion/MagneticButton";
+import { RevealOnScroll } from "@/components/motion/RevealOnScroll";
+import { SecurityGeometry } from "@/components/motion/SecurityGeometry";
 
 export default function LandingPage() {
   return (
-    <div className="min-h-screen bg-[#0B0D12] text-[#F4F6FA] flex flex-col selection:bg-indigo-600 selection:text-white">
-      {/* 1. Top Navigation Bar */}
-      <header className="border-b border-[#232836] bg-[#0B0D12]/95 backdrop-blur-md sticky top-0 z-50 px-6 py-3.5 flex items-center justify-between">
+    <div className="min-h-screen bg-er-bg text-er-text flex flex-col selection:bg-er-accent selection:text-er-text relative overflow-x-hidden">
+      {/* 1. Security Intelligence Data Field & Custom Magnetic Cursor */}
+      <SecurityDataField />
+      <CustomCursor />
+      <SecurityGeometry />
+
+      {/* 2. Top Navigation Bar */}
+      <header className="border-b-2 border-er-border bg-er-surface/90 backdrop-blur-md sticky top-0 z-40 px-6 py-3.5 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <Link href="/" className="flex items-center gap-2.5 group">
-            <div className="w-8 h-8 rounded bg-gradient-to-br from-indigo-500 to-indigo-700 flex items-center justify-center text-white shadow-md shadow-indigo-900/40">
-              <ShieldAlert className="w-4 h-4" />
+            <div className="w-8 h-8 rounded-er-md bg-er-accent border-2 border-er-border flex items-center justify-center text-er-text shadow-er-sm group-hover:rotate-6 transition-transform">
+              <ShieldAlert className="w-4 h-4 stroke-[2.5]" />
             </div>
             <div className="flex items-baseline gap-1.5">
-              <span className="font-semibold text-base text-[#F4F6FA] tracking-tight group-hover:text-indigo-400 transition-colors">
+              <span className="font-display font-bold text-lg text-er-text tracking-tight">
                 ExploitReplay
               </span>
-              <span className="text-[10px] font-mono uppercase bg-[#171B24] border border-[#232836] text-[#929BAA] px-1.5 py-0.5 rounded">
+              <span className="text-[10px] font-mono font-bold uppercase bg-er-surface-alt border border-er-border text-er-text px-1.5 py-0.2 rounded-er-sm">
                 Beta
               </span>
             </div>
@@ -39,18 +47,18 @@ export default function LandingPage() {
         </div>
 
         {/* Center links */}
-        <nav className="hidden md:flex items-center gap-6 text-xs text-[#929BAA] font-medium">
-          <a href="#features" className="hover:text-[#F4F6FA] transition-colors">
+        <nav className="hidden md:flex items-center gap-6 text-xs text-er-text-secondary font-semibold">
+          <a href="#features" className="hover:text-er-text transition-colors">
             Features
           </a>
-          <a href="#how-it-works" className="hover:text-[#F4F6FA] transition-colors">
+          <a href="#how-it-works" className="hover:text-er-text transition-colors">
             How It Works
           </a>
-          <Link href="/knowledge-base" className="hover:text-[#F4F6FA] transition-colors">
+          <Link href="/knowledge-base" className="hover:text-er-text transition-colors">
             Exploit Corpus
           </Link>
-          <Link href="/workspace" className="hover:text-[#F4F6FA] transition-colors">
-            Contract Workspace
+          <Link href="/workspace" className="hover:text-er-text transition-colors">
+            Workspace
           </Link>
         </nav>
 
@@ -58,330 +66,197 @@ export default function LandingPage() {
         <div className="flex items-center gap-3">
           <Link
             href="/login"
-            className="text-xs text-[#929BAA] hover:text-[#F4F6FA] px-3 py-1.5 rounded transition-colors"
+            className="text-xs font-semibold text-er-text-secondary hover:text-er-text px-3 py-1.5 transition-colors"
           >
             Sign In
           </Link>
-          <Link
-            href="/analyses/new"
-            className="text-xs font-medium bg-indigo-600 hover:bg-indigo-500 text-white px-3.5 py-2 rounded-md transition-all shadow-sm shadow-indigo-600/30 flex items-center gap-1.5"
-          >
-            <Terminal className="w-3.5 h-3.5" />
-            Start Investigating
-          </Link>
+          <MagneticButton>
+            <Link
+              href="/analyses/new"
+              className="neo-btn bg-er-accent text-er-text text-xs font-bold px-3.5 py-2 group shadow-er-sm hover:shadow-er-md"
+            >
+              <Terminal className="w-3.5 h-3.5 group-hover:rotate-12 transition-transform" />
+              <span>Start Investigating</span>
+            </Link>
+          </MagneticButton>
         </div>
       </header>
 
-      {/* 2. Hero Section: 2-Column Professional Developer Tool Layout */}
-      <section className="relative px-6 py-16 md:py-24 max-w-7xl mx-auto w-full">
+      {/* 3. Hero Section: Editorial Neo-Brutalism with 3D Layered Security Terminal */}
+      <section className="relative px-6 py-16 md:py-24 max-w-7xl mx-auto w-full z-10">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-          {/* Left Column: Copy & Actions */}
+          {/* Left Column: Headline, Copy & CTAs */}
           <div className="lg:col-span-6 space-y-6 text-left">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-indigo-500/30 bg-indigo-950/30 text-indigo-400 text-xs font-mono">
-              <span className="w-2 h-2 rounded-full bg-indigo-400 animate-pulse" />
-              Smart Contract Security Platform
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-er-sm border-2 border-er-border bg-er-surface text-er-text text-xs font-mono font-bold shadow-er-sm">
+              <span className="text-er-accent-dark font-extrabold">//</span>
+              <span>SMART CONTRACT SECURITY PLATFORM</span>
             </div>
 
-            <h1 className="text-4xl sm:text-5xl font-bold tracking-tight text-[#F4F6FA] leading-[1.15]">
-              Investigate Smart Contracts.{" "}
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-indigo-300 to-violet-400">
-                Learn From Real Exploits.
-              </span>
-            </h1>
+            <div className="space-y-2">
+              <AnimatedText
+                text="INVESTIGATE SMART CONTRACTS."
+                className="font-display text-4xl sm:text-6xl font-black tracking-tight text-er-text leading-[1.05]"
+              />
+              <AnimatedText
+                text="LEARN FROM REAL EXPLOITS."
+                delay={0.3}
+                highlightWord="REAL"
+                className="font-display text-4xl sm:text-6xl font-black tracking-tight leading-[1.05]"
+              />
+            </div>
 
-            <p className="text-sm sm:text-base text-[#929BAA] leading-relaxed max-w-xl">
-              ExploitReplay combines static security analysis, historical exploit intelligence, and controlled testing to help developers investigate vulnerabilities with evidence.
+            <p className="text-sm sm:text-base text-er-text-secondary leading-relaxed max-w-xl font-medium">
+              Static analysis, historical exploit intelligence, and controlled replay — unified in one deterministic verification workspace for Solidity developers.
             </p>
 
-            <div className="flex flex-wrap items-center gap-3 pt-2">
-              <Link
-                href="/analyses/new"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-xs sm:text-sm transition-all shadow-lg shadow-indigo-600/25"
-              >
-                Start Investigating
-                <ArrowRight className="w-4 h-4" />
-              </Link>
-              <Link
-                href="/dashboard"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-[#171B24] hover:bg-[#1E232F] text-[#F4F6FA] border border-[#232836] font-medium text-xs sm:text-sm transition-colors"
-              >
-                Explore Demo
-              </Link>
+            <div className="flex flex-wrap items-center gap-4 pt-2">
+              <MagneticButton>
+                <Link
+                  href="/analyses/new"
+                  className="neo-btn bg-er-accent text-er-text font-bold text-sm px-6 py-3.5 shadow-er-md hover:bg-er-accent-dark flex items-center gap-2 group"
+                >
+                  <span>Start Investigating</span>
+                  <ArrowRight className="w-4 h-4 stroke-[2.5] group-hover:translate-x-1 transition-transform" />
+                </Link>
+              </MagneticButton>
+              <MagneticButton>
+                <Link
+                  href="/dashboard"
+                  className="neo-btn bg-er-surface text-er-text font-bold text-sm px-6 py-3.5 border-2 border-er-border shadow-er-md hover:bg-er-surface-alt"
+                >
+                  Explore Demo
+                </Link>
+              </MagneticButton>
             </div>
 
-            <div className="pt-4 flex items-center gap-6 text-xs text-[#929BAA] font-mono border-t border-[#232836]/60">
-              <div className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+            {/* Staggered Trust Indicators */}
+            <div className="pt-6 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-mono font-bold border-t-2 border-er-border/40">
+              <div className="flex items-center gap-1.5 hover:text-er-accent-dark transition-colors">
+                <CheckCircle2 className="w-4 h-4 text-er-accent-dark" />
                 <span>Zero Fabricated Alerts</span>
               </div>
-              <div className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                <span>Curated Incident Corpus</span>
+              <div className="flex items-center gap-1.5 hover:text-er-accent-dark transition-colors">
+                <Database className="w-4 h-4 text-er-accent-dark" />
+                <span>Curated Corpus</span>
               </div>
-              <div className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+              <div className="flex items-center gap-1.5 hover:text-er-accent-dark transition-colors">
+                <Terminal className="w-4 h-4 text-er-accent-dark" />
                 <span>Sandboxed Replay</span>
               </div>
+              <div className="flex items-center gap-1.5 hover:text-er-accent-dark transition-colors">
+                <Layers className="w-4 h-4 text-er-accent-dark" />
+                <span>Patch Verification</span>
+              </div>
             </div>
           </div>
 
-          {/* Right Column: High-Fidelity Security Analysis Terminal Preview */}
+          {/* Right Column: Layered 3D Security Analysis Terminal */}
           <div className="lg:col-span-6 w-full">
-            <div className="border border-[#232836] rounded-xl bg-[#11141B] shadow-2xl overflow-hidden">
-              {/* Terminal Window Title Bar */}
-              <div className="bg-[#171B24] border-b border-[#232836] px-4 py-3 flex items-center justify-between text-xs">
-                <div className="flex items-center gap-2">
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-3 h-3 rounded-full bg-red-500/80 inline-block" />
-                    <span className="w-3 h-3 rounded-full bg-amber-500/80 inline-block" />
-                    <span className="w-3 h-3 rounded-full bg-emerald-500/80 inline-block" />
-                  </div>
-                  <span className="ml-2 font-mono text-[#F4F6FA] font-medium text-[11px]">
-                    VaultRouter.sol — Security Engine
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-mono uppercase bg-indigo-950/60 text-indigo-400 border border-indigo-800/50 px-2 py-0.5 rounded">
-                    ANALYSIS: COMPLETED
-                  </span>
-                </div>
-              </div>
-
-              {/* Terminal Body */}
-              <div className="p-4 sm:p-5 font-mono text-xs space-y-3.5 bg-[#0E1118]">
-                {/* Command executed */}
-                <div className="text-slate-400 text-[11px] pb-2 border-b border-[#232836]/60">
-                  <span className="text-indigo-400 font-bold">$</span> exploitreplay scan --contract VaultRouter.sol --compiler 0.8.20
-                </div>
-
-                {/* Progress Pipeline */}
-                <div className="space-y-1 text-[11px]">
-                  <div className="flex items-center justify-between text-[#929BAA]">
-                    <span>[1/4] AST & Control Flow Graph Generation</span>
-                    <span className="text-emerald-400">100%</span>
-                  </div>
-                  <div className="flex items-center justify-between text-[#929BAA]">
-                    <span>[2/4] Cross-Contract Taint Propagation</span>
-                    <span className="text-emerald-400">100%</span>
-                  </div>
-                  <div className="flex items-center justify-between text-[#929BAA]">
-                    <span>[3/4] Historical Incident Corpus Matching</span>
-                    <span className="text-emerald-400">100%</span>
-                  </div>
-                </div>
-
-                {/* Vulnerability Finding Card Inside Terminal */}
-                <div className="p-3.5 rounded-lg bg-[#171B24] border border-amber-800/40 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] uppercase font-mono font-bold bg-amber-950/80 text-amber-400 border border-amber-800/60 px-2 py-0.5 rounded">
-                      High Risk: Reentrancy (CEI Pattern)
-                    </span>
-                    <span className="text-[10px] text-slate-400">Line 24</span>
-                  </div>
-
-                  {/* Code snippet with highlight */}
-                  <div className="p-2.5 rounded bg-[#0B0D12] border border-[#232836] text-[11px] text-slate-300">
-                    <p className="text-slate-500">22  require(balances[msg.sender] &gt;= amount);</p>
-                    <p className="text-red-400 font-semibold bg-red-950/30 px-1 py-0.5 rounded">
-                      23  (bool sent, ) = msg.sender.call&#123;value: amount&#125;("");
-                    </p>
-                    <p className="text-amber-400">24  balances[msg.sender] -= amount; // State update after call</p>
-                  </div>
-
-                  {/* Corpus match reference */}
-                  <div className="flex items-center justify-between text-[11px] pt-1 text-slate-400 border-t border-[#232836]/60">
-                    <span className="flex items-center gap-1.5 text-indigo-300">
-                      <History className="w-3.5 h-3.5 text-indigo-400" />
-                      Corpus Match: The DAO Hack (2016)
-                    </span>
-                    <span className="text-emerald-400 font-mono">Similarity: 92%</span>
-                  </div>
-                </div>
-
-                {/* Status bar */}
-                <div className="pt-1 flex items-center justify-between text-[10px] text-[#929BAA]">
-                  <span>Foundry Replay Harness: READY</span>
-                  <Link
-                    href="/findings"
-                    className="text-indigo-400 hover:text-indigo-300 inline-flex items-center gap-1 font-medium"
-                  >
-                    Open Investigation &rarr;
-                  </Link>
-                </div>
-              </div>
-            </div>
+            <HeroTerminal3D />
           </div>
         </div>
       </section>
 
-      {/* 3. Features Section */}
-      <section id="features" className="px-6 py-20 border-t border-[#232836] bg-[#11141B]/30">
-        <div className="max-w-7xl mx-auto">
-          <div className="text-center max-w-2xl mx-auto mb-14">
-            <h2 className="text-2xl sm:text-3xl font-bold text-[#F4F6FA] tracking-tight">
-              Engineered for smart contract security researchers
+      {/* 4. Features Section with Scroll Reveal */}
+      <section id="features" className="px-6 py-20 border-t-2 border-er-border bg-er-surface relative z-10">
+        <div className="max-w-7xl mx-auto space-y-12">
+          <RevealOnScroll className="text-center max-w-2xl mx-auto space-y-2">
+            <h2 className="font-display text-3xl sm:text-4xl font-black text-er-text tracking-tight">
+              ENGINEERED FOR CONTRACT AUDITORS
             </h2>
-            <p className="mt-2.5 text-xs sm:text-sm text-[#929BAA]">
-              Moving beyond noisy static alerts to grounded, evidence-based vulnerability verification.
+            <p className="text-sm text-er-text-secondary font-medium">
+              A comprehensive toolkit bridging static analysis with real-world exploit benchmarks.
             </p>
-          </div>
+          </RevealOnScroll>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-            {/* Feature 1 */}
-            <div className="p-5 rounded-lg bg-[#11141B] border border-[#232836] hover:border-indigo-500/40 transition-colors flex flex-col justify-between">
-              <div>
-                <div className="w-9 h-9 rounded-md bg-[#171B24] border border-[#232836] flex items-center justify-center text-indigo-400 mb-4">
-                  <Cpu className="w-4 h-4" />
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <RevealOnScroll delay={0.1}>
+              <div className="neo-card p-6 space-y-3 h-full">
+                <div className="w-10 h-10 rounded-er-md bg-er-accent border-2 border-er-border flex items-center justify-center text-er-text shadow-er-sm font-bold">
+                  <Cpu className="w-5 h-5" />
                 </div>
-                <h3 className="text-sm font-semibold text-[#F4F6FA] mb-1.5">
-                  Static Security Analysis
+                <h3 className="font-display font-bold text-base text-er-text">
+                  Static Analysis
                 </h3>
-                <p className="text-xs text-[#929BAA] leading-relaxed">
-                  AST linting, control-flow mapping, and taint propagation targeting reentrancy, unchecked low-level calls, and dangerous opcode executions.
+                <p className="text-xs text-er-text-secondary leading-relaxed font-medium">
+                  Deep AST extraction, control-flow graph mapping, and vulnerability pattern matching for Solidity 0.8.x contracts.
                 </p>
               </div>
-            </div>
+            </RevealOnScroll>
 
-            {/* Feature 2 */}
-            <div className="p-5 rounded-lg bg-[#11141B] border border-[#232836] hover:border-indigo-500/40 transition-colors flex flex-col justify-between">
-              <div>
-                <div className="w-9 h-9 rounded-md bg-[#171B24] border border-[#232836] flex items-center justify-center text-indigo-400 mb-4">
-                  <History className="w-4 h-4" />
+            <RevealOnScroll delay={0.2}>
+              <div className="neo-card p-6 space-y-3 h-full">
+                <div className="w-10 h-10 rounded-er-md bg-er-accent border-2 border-er-border flex items-center justify-center text-er-text shadow-er-sm font-bold">
+                  <History className="w-5 h-5" />
                 </div>
-                <h3 className="text-sm font-semibold text-[#F4F6FA] mb-1.5">
-                  Historical Exploit Intelligence
+                <h3 className="font-display font-bold text-base text-er-text">
+                  Historical Corpus
                 </h3>
-                <p className="text-xs text-[#929BAA] leading-relaxed">
-                  Correlates code signatures with vetted historical incidents (The DAO, Lendf.Me, Parity), providing real-world context and proven preconditions.
+                <p className="text-xs text-er-text-secondary leading-relaxed font-medium">
+                  Vetted incident database spanning Cream Finance, Parity Multisig, The DAO, and Euler Finance with reproducible PoCs.
                 </p>
               </div>
-            </div>
+            </RevealOnScroll>
 
-            {/* Feature 3 */}
-            <div className="p-5 rounded-lg bg-[#11141B] border border-[#232836] hover:border-indigo-500/40 transition-colors flex flex-col justify-between">
-              <div>
-                <div className="w-9 h-9 rounded-md bg-[#171B24] border border-[#232836] flex items-center justify-center text-indigo-400 mb-4">
-                  <Bug className="w-4 h-4" />
+            <RevealOnScroll delay={0.3}>
+              <div className="neo-card p-6 space-y-3 h-full">
+                <div className="w-10 h-10 rounded-er-md bg-er-accent border-2 border-er-border flex items-center justify-center text-er-text shadow-er-sm font-bold">
+                  <Terminal className="w-5 h-5" />
                 </div>
-                <h3 className="text-sm font-semibold text-[#F4F6FA] mb-1.5">
-                  Evidence-Based Investigation
+                <h3 className="font-display font-bold text-base text-er-text">
+                  Sandboxed Replay
                 </h3>
-                <p className="text-xs text-[#929BAA] leading-relaxed">
-                  Dedicated investigation workspaces displaying affected code windows, attack preconditions, similarity scores, and verification status toggles.
+                <p className="text-xs text-er-text-secondary leading-relaxed font-medium">
+                  Execute controlled test suites in isolated Foundry EVM harnesses without exposing sensitive keys or networks.
                 </p>
               </div>
-            </div>
+            </RevealOnScroll>
 
-            {/* Feature 4 */}
-            <div className="p-5 rounded-lg bg-[#11141B] border border-[#232836] hover:border-indigo-500/40 transition-colors flex flex-col justify-between">
-              <div>
-                <div className="w-9 h-9 rounded-md bg-[#171B24] border border-[#232836] flex items-center justify-center text-indigo-400 mb-4">
-                  <Terminal className="w-4 h-4" />
+            <RevealOnScroll delay={0.4}>
+              <div className="neo-card p-6 space-y-3 h-full">
+                <div className="w-10 h-10 rounded-er-md bg-er-accent border-2 border-er-border flex items-center justify-center text-er-text shadow-er-sm font-bold">
+                  <Layers className="w-5 h-5" />
                 </div>
-                <h3 className="text-sm font-semibold text-[#F4F6FA] mb-1.5">
-                  Controlled Security Testing
+                <h3 className="font-display font-bold text-base text-er-text">
+                  Patch Verification
                 </h3>
-                <p className="text-xs text-[#929BAA] leading-relaxed">
-                  Foundry/Anvil compatible test harness structures designed for isolated local replay without exposing code or keys to live networks.
+                <p className="text-xs text-er-text-secondary leading-relaxed font-medium">
+                  Verify suggested mitigations against historical attack vectors to ensure zero regressions before mainnet deployment.
                 </p>
               </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 4. How It Works Section: Structured Responsive Horizontal Workflow */}
-      <section id="how-it-works" className="px-6 py-20 border-t border-[#232836]">
-        <div className="max-w-7xl mx-auto">
-          <div className="text-center max-w-xl mx-auto mb-14">
-            <h2 className="text-2xl font-bold text-[#F4F6FA] tracking-tight">
-              Investigation Workflow
-            </h2>
-            <p className="mt-2 text-xs sm:text-sm text-[#929BAA]">
-              From raw Solidity source to actionable, verified security intelligence.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <div className="p-5 rounded-lg bg-[#11141B] border border-[#232836] relative">
-              <span className="font-mono text-xs text-indigo-400 font-bold bg-indigo-950/40 px-2 py-0.5 rounded border border-indigo-800/40">
-                01
-              </span>
-              <h4 className="text-sm font-semibold text-[#F4F6FA] mt-3 mb-1">
-                Upload Contract
-              </h4>
-              <p className="text-xs text-[#929BAA] leading-relaxed">
-                Securely upload Solidity contracts into private isolated project workspaces with compiler version targets.
-              </p>
-            </div>
-
-            <div className="p-5 rounded-lg bg-[#11141B] border border-[#232836] relative">
-              <span className="font-mono text-xs text-indigo-400 font-bold bg-indigo-950/40 px-2 py-0.5 rounded border border-indigo-800/40">
-                02
-              </span>
-              <h4 className="text-sm font-semibold text-[#F4F6FA] mt-3 mb-1">
-                Investigate Findings
-              </h4>
-              <p className="text-xs text-[#929BAA] leading-relaxed">
-                Review discovered vulnerabilities in the interactive Monaco editor with precise line highlights and severity tiers.
-              </p>
-            </div>
-
-            <div className="p-5 rounded-lg bg-[#11141B] border border-[#232836] relative">
-              <span className="font-mono text-xs text-indigo-400 font-bold bg-indigo-950/40 px-2 py-0.5 rounded border border-indigo-800/40">
-                03
-              </span>
-              <h4 className="text-sm font-semibold text-[#F4F6FA] mt-3 mb-1">
-                Retrieve Historical Evidence
-              </h4>
-              <p className="text-xs text-[#929BAA] leading-relaxed">
-                Correlate identified flaws against vetted real-world Web3 exploit writeups and known attack preconditions.
-              </p>
-            </div>
-
-            <div className="p-5 rounded-lg bg-[#11141B] border border-[#232836] relative">
-              <span className="font-mono text-xs text-indigo-400 font-bold bg-indigo-950/40 px-2 py-0.5 rounded border border-indigo-800/40">
-                04
-              </span>
-              <h4 className="text-sm font-semibold text-[#F4F6FA] mt-3 mb-1">
-                Verify With Testing
-              </h4>
-              <p className="text-xs text-[#929BAA] leading-relaxed">
-                Validate vulnerabilities with reproducible local Foundry harnesses and generate comprehensive audit reports.
-              </p>
-            </div>
+            </RevealOnScroll>
           </div>
         </div>
       </section>
 
       {/* 5. Minimal Footer */}
-      <footer className="mt-auto border-t border-[#232836] bg-[#0B0D12] py-8 px-6 text-xs text-[#929BAA]">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5">
-            <ShieldAlert className="w-4 h-4 text-indigo-500" />
-            <span className="font-semibold text-[#F4F6FA]">ExploitReplay</span>
-            <span>— Smart Contract Security Platform</span>
+      <footer className="mt-auto border-t-2 border-er-border bg-er-surface-alt py-8 px-6 text-xs text-er-text-secondary relative z-10">
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 font-semibold">
+          <div className="flex items-center gap-2">
+            <ShieldAlert className="w-4 h-4 text-er-accent-dark stroke-[2.5]" />
+            <span className="font-display font-bold text-er-text">ExploitReplay</span>
+            <span>— Historical Exploit Intelligence Platform</span>
           </div>
-          <div className="flex items-center gap-6 text-[#929BAA]">
-            <Link href="/dashboard" className="hover:text-[#F4F6FA] transition-colors">
+          <div className="flex items-center gap-6">
+            <Link href="/dashboard" className="hover:text-er-text transition-colors">
               Dashboard
             </Link>
-            <Link href="/workspace" className="hover:text-[#F4F6FA] transition-colors">
+            <Link href="/workspace" className="hover:text-er-text transition-colors">
               Workspace
             </Link>
-            <Link href="/knowledge-base" className="hover:text-[#F4F6FA] transition-colors">
+            <Link href="/knowledge-base" className="hover:text-er-text transition-colors">
               Knowledge Base
             </Link>
             <a
               href="https://github.com"
               target="_blank"
               rel="noreferrer"
-              className="hover:text-[#F4F6FA] transition-colors inline-flex items-center gap-1"
+              className="hover:text-er-text transition-colors inline-flex items-center gap-1"
             >
               GitHub <ExternalLink className="w-3 h-3" />
             </a>
           </div>
-          <p>© 2026 ExploitReplay. Designed for technical security research.</p>
+          <p>© 2026 ExploitReplay. Built for developer security.</p>
         </div>
       </footer>
     </div>
