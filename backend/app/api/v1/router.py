@@ -6,6 +6,9 @@ from app.api.v1.analyses import router as analyses_router
 from app.api.v1.findings import router as findings_router
 from app.api.v1.investigations import router as investigations_router
 from app.api.v1.reports import router as reports_router
+from app.api.v1.incidents import router as incidents_router
+from app.api.v1.replays import router as replays_router
+from app.api.v1.payments import router as payments_router
 
 api_router = APIRouter(prefix="/api/v1")
 
@@ -17,4 +20,6 @@ api_router.include_router(analyses_router)
 api_router.include_router(findings_router)
 api_router.include_router(investigations_router)
 api_router.include_router(reports_router)
-
+api_router.include_router(incidents_router)
+api_router.include_router(replays_router)
+api_router.include_router(payments_router)

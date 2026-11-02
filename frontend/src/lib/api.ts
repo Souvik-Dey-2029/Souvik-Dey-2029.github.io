@@ -7,7 +7,11 @@ import type {
   InvestigationData,
   ReportSummary,
   Severity,
-  VerificationStatus
+  VerificationStatus,
+  ExploitIncident,
+  ReplayExecution,
+  PatchVerificationResult,
+  PaymentEntitlement
 } from "@/types";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -185,5 +189,97 @@ export const api = {
   getReport: async (analysisId: string): Promise<ReportSummary> => {
     return apiRequest<ReportSummary>(`/api/v1/reports/${analysisId}`);
   },
-};
 
+  // Historical Exploit Incidents Corpus
+  getIncidents: async (category?: string): Promise<ExploitIncident[]> => {
+    const query = category ? `?category=${encodeURIComponent(category)}` : "";
+    return apiRequest<ExploitIncident[]>(`/api/v1/incidents${query}`);
+  },
+
+  getIncident: async (incidentId: string): Promise<ExploitIncident> => {
+    return apiRequest<ExploitIncident>(`/api/v1/incidents/${incidentId}`);
+  },
+
+  retrieveIncidents: async (query: string, category?: string, limit = 5) => {
+    return apiRequest<{
+      matches: Array<{
+        incident: ExploitIncident;
+        relevance_score: number;
+        matched_preconditions: string[];
+        applicable_mechanisms: string[];
+        explanation: string;
+      }>;
+      total_evaluated: number;
+    }>("/api/v1/incidents/retrieve", {
+      method: "POST",
+      body: JSON.stringify({ query, vulnerability_category: category, limit }),
+    });
+  },
+
+  // Controlled Sandbox Replay
+  executeReplay: async (
+    findingId: string,
+    incidentId?: string,
+    customHarness?: string
+  ): Promise<ReplayExecution> => {
+    return apiRequest<ReplayExecution>("/api/v1/replays/execute", {
+      method: "POST",
+      body: JSON.stringify({
+        finding_id: findingId,
+        incident_id: incidentId,
+        custom_harness: customHarness,
+      }),
+    });
+  },
+
+  getReplay: async (executionId: string): Promise<ReplayExecution> => {
+    return apiRequest<ReplayExecution>(`/api/v1/replays/${executionId}`);
+  },
+
+  // Comparative Patch Verification
+  verifyPatch: async (
+    findingId: string,
+    patchedSourceCode: string,
+    incidentId?: string
+  ): Promise<PatchVerificationResult> => {
+    return apiRequest<PatchVerificationResult>("/api/v1/replays/patch-verify", {
+      method: "POST",
+      body: JSON.stringify({
+        finding_id: findingId,
+        patched_source_code: patchedSourceCode,
+        incident_id: incidentId,
+      }),
+    });
+  },
+
+  // PayPal Payments & Entitlements
+  createPaymentOrder: async (planType = "pay_per_verification", credits = 1) => {
+    return apiRequest<{
+      order_id: string;
+      approval_url?: string;
+      status: string;
+      amount: string;
+      currency: string;
+    }>("/api/v1/payments/create-order", {
+      method: "POST",
+      body: JSON.stringify({ plan_type: planType, credits }),
+    });
+  },
+
+  capturePaymentOrder: async (orderId: string) => {
+    return apiRequest<{
+      transaction_id: string;
+      paypal_order_id: string;
+      status: string;
+      credits_granted: number;
+      user_id: string;
+    }>("/api/v1/payments/capture-order", {
+      method: "POST",
+      body: JSON.stringify({ order_id: orderId }),
+    });
+  },
+
+  getEntitlements: async (): Promise<PaymentEntitlement> => {
+    return apiRequest<PaymentEntitlement>("/api/v1/payments/entitlements");
+  },
+};

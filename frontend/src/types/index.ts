@@ -4,6 +4,8 @@ export type AnalysisStatus = "pending" | "running" | "completed" | "failed";
 
 export type VerificationStatus = "unverified" | "verified" | "disproved" | "needs_review";
 
+export type ReplayResultState = "REPRODUCED" | "NOT_REPRODUCED" | "INCONCLUSIVE";
+
 export interface Project {
   id: string;
   user_id: string;
@@ -114,3 +116,58 @@ export interface ReportSummary {
   findings: Finding[];
 }
 
+export interface ExploitIncident {
+  id: string;
+  incident_id: string;
+  name: string;
+  vulnerability_category: string;
+  root_cause: string;
+  affected_protocols?: string | null;
+  loss_amount_usd?: string | null;
+  attack_sequence?: string[] | null;
+  required_preconditions?: string[] | null;
+  vulnerable_code_snippet?: string | null;
+  fixed_code_snippet?: string | null;
+  mitigation: string;
+  test_harness_template?: string | null;
+  evidence_urls?: string[] | null;
+  verification_status: string;
+  created_at: string;
+}
+
+export interface ReplayExecution {
+  id: string;
+  finding_id: string;
+  incident_id?: string | null;
+  test_framework: string;
+  status: string;
+  result_state: ReplayResultState;
+  execution_trace?: string | null;
+  gas_used?: number | null;
+  duration_ms?: number | null;
+  stdout?: string | null;
+  stderr?: string | null;
+  error_message?: string | null;
+  executed_at?: string | null;
+  created_at: string;
+}
+
+export interface PatchVerificationResult {
+  id: string;
+  test_execution_id: string;
+  vulnerable_contract_id: string;
+  patched_contract_id?: string | null;
+  exploit_blocked: boolean;
+  legitimate_flow_preserved: boolean;
+  verification_verdict: "PATCH_VERIFIED" | "PATCH_FAILED" | "REGRESSION_DETECTED" | "INCONCLUSIVE";
+  summary: string;
+  test_execution?: ReplayExecution | null;
+  created_at: string;
+}
+
+export interface PaymentEntitlement {
+  user_id: string;
+  credits_remaining: number;
+  demo_mode: boolean;
+  unrestricted_access: boolean;
+}

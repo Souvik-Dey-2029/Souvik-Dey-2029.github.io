@@ -2,8 +2,9 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
-from app.core.database import init_db
+from app.core.database import init_db, AsyncSessionLocal
 from app.api.v1.router import api_router
+from app.services.exploit_corpus import seed_incident_corpus
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -12,6 +13,9 @@ async def lifespan(app: FastAPI):
     """
     # Initialize database tables on application start
     await init_db()
+    # Seed historical exploit corpus
+    async with AsyncSessionLocal() as session:
+        await seed_incident_corpus(session)
     yield
 
 # Create the FastAPI instance
@@ -44,4 +48,3 @@ async def root():
         "version": "1.0.0",
         "documentation": "/docs"
     }
-
