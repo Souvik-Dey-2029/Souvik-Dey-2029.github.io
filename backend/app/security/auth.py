@@ -28,10 +28,11 @@ async def get_current_user(
 ) -> AuthenticatedUser:
     """
     Validates the Supabase JWT Bearer token and returns the authenticated user identity.
+    Fails closed in production environments or when DEV_AUTH_BYPASS is disabled.
     """
+    # 1. Reject missing credentials unless explicitly permitted by dev-only auth bypass
     if credentials is None:
-        # If no credentials provided, check if dev auth bypass is enabled
-        if settings.DEV_AUTH_BYPASS and settings.ENVIRONMENT == "development":
+        if not settings.is_production and settings.DEV_AUTH_BYPASS:
             return MOCK_DEV_USER
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -41,14 +42,14 @@ async def get_current_user(
 
     token = credentials.credentials
 
-    # If Supabase JWT Secret is configured, verify signature
+    # 2. If Supabase JWT Secret is configured, verify signature strictly
     if settings.SUPABASE_JWT_SECRET:
         try:
             payload: Dict[str, Any] = jwt.decode(
                 token,
                 settings.SUPABASE_JWT_SECRET,
                 algorithms=["HS256"],
-                options={"verify_aud": False}  # Supabase tokens usually have aud="authenticated"
+                options={"verify_aud": False}  # Supabase tokens carry aud="authenticated"
             )
             user_id = payload.get("sub")
             if not user_id:
@@ -62,14 +63,22 @@ async def get_current_user(
                 role=payload.get("role", "authenticated")
             )
         except jwt.PyJWTError as e:
-            if settings.DEV_AUTH_BYPASS and settings.ENVIRONMENT == "development":
+            if not settings.is_production and settings.DEV_AUTH_BYPASS:
                 return MOCK_DEV_USER
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail=f"Token verification failed: {str(e)}"
             )
 
-    # In development mode without JWT secret, decode unverified payload or fallback
+    # 3. If Supabase JWT Secret is not provided:
+    # In production, this is a fatal misconfiguration: fail closed.
+    if settings.is_production:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Server authentication misconfigured: SUPABASE_JWT_SECRET must be set in production."
+        )
+
+    # 4. In development mode without JWT secret, permit unverified decoding or fallback
     try:
         unverified_payload = jwt.decode(token, options={"verify_signature": False})
         user_id = unverified_payload.get("sub") or MOCK_DEV_USER.user_id
@@ -85,4 +94,3 @@ async def get_current_user(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid authentication token."
         )
-

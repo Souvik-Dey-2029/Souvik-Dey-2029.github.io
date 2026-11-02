@@ -1,10 +1,11 @@
 import os
-from typing import List
+from typing import List, Optional
 from pydantic_settings import BaseSettings
 
 class Settings(BaseSettings):
     """
     Application configuration settings loaded from environment variables.
+    Supports both local development and Vercel serverless production deployment.
     """
     FASTAPI_PORT: int = 8000
     ENVIRONMENT: str = "development"
@@ -16,20 +17,34 @@ class Settings(BaseSettings):
     SUPABASE_SERVICE_ROLE_KEY: str = ""
     SUPABASE_JWT_SECRET: str = ""
     
-    # Database URL: uses SQLite for local dev if not provided
+    # Database URL: uses SQLite for local dev if not provided.
+    # In production on Vercel, must be Supabase / Postgres (e.g. Transaction Pooler or direct asyncpg connection).
     DATABASE_URL: str = "sqlite+aiosqlite:///./exploitreplay.db"
     
     # Storage settings
     STORAGE_BUCKET_CONTRACTS: str = "contracts"
     STORAGE_BUCKET_REPORTS: str = "reports"
     
-    # Dev mode auth bypass when Supabase keys are not yet configured
-    DEV_AUTH_BYPASS: bool = True
+    # Dev mode auth bypass - strictly fails closed in production
+    DEV_AUTH_BYPASS: bool = False
+
+    # External Foundry Replay Execution Service URL (optional for production EVM replays)
+    FOUNDRY_EXECUTION_SERVICE_URL: Optional[str] = None
+    FOUNDRY_EXECUTION_SERVICE_API_KEY: Optional[str] = None
+
+    # PayPal API credentials (optional for payments)
+    PAYPAL_CLIENT_ID: Optional[str] = None
+    PAYPAL_CLIENT_SECRET: Optional[str] = None
+    PAYPAL_ENVIRONMENT: str = "sandbox"
 
     @property
     def cors_origins_list(self) -> List[str]:
         # Split comma-separated CORS origins into a Python list
         return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
+
+    @property
+    def is_production(self) -> bool:
+        return self.ENVIRONMENT.lower() in ("production", "prod") or bool(os.getenv("VERCEL"))
 
     model_config = {
         "env_file": ".env",

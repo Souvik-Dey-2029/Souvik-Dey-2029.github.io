@@ -14,10 +14,13 @@ import type {
   PaymentEntitlement
 } from "@/types";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+// In production on Vercel (same-origin), API_BASE_URL is empty so fetch requests use relative paths (`/api/v1/...`).
+// In local development, defaults to process.env.NEXT_PUBLIC_API_URL or relative.
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "";
 
 /**
  * Performs authenticated HTTP requests to the FastAPI backend.
+ * Compatible with both relative same-origin calls on Vercel and absolute URLs in development.
  */
 async function apiRequest<T>(
   endpoint: string,
@@ -39,7 +42,8 @@ async function apiRequest<T>(
     headers["Content-Type"] = "application/json";
   }
 
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+  const url = `${API_BASE_URL}${endpoint}`;
+  const response = await fetch(url, {
     ...options,
     headers,
   });

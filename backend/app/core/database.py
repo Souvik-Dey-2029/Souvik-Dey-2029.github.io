@@ -12,15 +12,26 @@ if db_url.startswith("postgres://"):
 elif db_url.startswith("postgresql://") and not db_url.startswith("postgresql+asyncpg://"):
     db_url = db_url.replace("postgresql://", "postgresql+asyncpg://", 1)
 
-# SQLite needs connect_args for check_same_thread
-connect_args = {"check_same_thread": False} if "sqlite" in db_url else {}
+# Configure engine arguments based on environment
+engine_kwargs = {
+    "echo": False,
+    "future": True,
+}
+
+if "sqlite" in db_url:
+    engine_kwargs["connect_args"] = {"check_same_thread": False}
+else:
+    # Serverless PostgreSQL connection pool tuning for Vercel functions:
+    # Small pool size with recycle to prevent connection exhaustion on Supabase
+    engine_kwargs["pool_size"] = 5
+    engine_kwargs["max_overflow"] = 10
+    engine_kwargs["pool_recycle"] = 300
+    engine_kwargs["pool_pre_ping"] = True
 
 # Create the asynchronous database engine
 engine = create_async_engine(
     db_url,
-    echo=False,
-    connect_args=connect_args,
-    future=True
+    **engine_kwargs
 )
 
 # Async session factory
@@ -50,4 +61,3 @@ async def init_db() -> None:
     """
     async with engine.begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
-
