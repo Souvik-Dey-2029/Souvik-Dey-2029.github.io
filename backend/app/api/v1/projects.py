@@ -185,3 +185,4 @@ async def delete_project(
     await db.commit()
 
     return MessageResponse(message=f"Project '{project.name}' successfully deleted.")
+

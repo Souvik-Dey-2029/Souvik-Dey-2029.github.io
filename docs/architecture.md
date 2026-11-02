@@ -54,3 +54,4 @@ ExploitReplay is a smart-contract security investigation platform engineered to 
 - **PostgreSQL**: Stores relational metadata (users, profiles, projects, contracts, analyses, jobs, findings).
 - **Private Storage**: Holds uploaded Solidity files and generated report artifacts. Never exposed publicly; served via short-lived signed URLs or backend streaming.
 - **Vector Database (Supabase pgvector)**: Reserved for embedding historical exploit writeups, vulnerability patterns, and post-mortems for RAG retrieval.
+

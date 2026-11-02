@@ -113,3 +113,4 @@ export interface ReportSummary {
   informational_count: number;
   findings: Finding[];
 }
+

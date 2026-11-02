@@ -128,3 +128,4 @@ class Finding(Base):
 
     # Relationships
     analysis: Mapped["Analysis"] = relationship("Analysis", back_populates="findings")
+

@@ -186,3 +186,4 @@ export const api = {
     return apiRequest<ReportSummary>(`/api/v1/reports/${analysisId}`);
   },
 };
+

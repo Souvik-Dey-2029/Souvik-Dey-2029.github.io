@@ -152,3 +152,4 @@ async def update_finding_status(
         historical_reference=f.historical_reference,
         created_at=f.created_at
     )
+

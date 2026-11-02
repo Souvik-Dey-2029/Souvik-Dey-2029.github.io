@@ -17,3 +17,4 @@ api_router.include_router(analyses_router)
 api_router.include_router(findings_router)
 api_router.include_router(investigations_router)
 api_router.include_router(reports_router)
+

@@ -24,3 +24,4 @@ async def health_check(db: AsyncSession = Depends(get_db)):
         environment=settings.ENVIRONMENT,
         database=db_status
     )
+

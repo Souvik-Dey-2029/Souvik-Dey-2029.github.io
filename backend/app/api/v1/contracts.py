@@ -155,3 +155,4 @@ async def list_project_contracts(
         )
         for c in contracts
     ]
+

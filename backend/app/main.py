@@ -44,3 +44,4 @@ async def root():
         "version": "1.0.0",
         "documentation": "/docs"
     }
+

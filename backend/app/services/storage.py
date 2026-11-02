@@ -47,3 +47,4 @@ class StorageService:
         return str(file_path.relative_to(Path(".")))
 
 storage_service = StorageService()
+

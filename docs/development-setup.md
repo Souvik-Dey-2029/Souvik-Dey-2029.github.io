@@ -87,3 +87,4 @@ cp .env.example .env
    - `contracts`
    - `reports`
 4. Copy `Project URL`, `anon key`, `service_role key`, and `JWT secret` into `.env`.
+

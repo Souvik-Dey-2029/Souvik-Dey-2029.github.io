@@ -150,3 +150,4 @@ ExploitReplay uses **Supabase PostgreSQL** with strict Row Level Security (RLS):
 
 ## License
 MIT
+

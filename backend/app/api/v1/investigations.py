@@ -140,3 +140,4 @@ async def get_investigation(
         test_execution=test_info,
         remediation=remediation
     )
+
