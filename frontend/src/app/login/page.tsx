@@ -34,7 +34,7 @@ export default function LoginPage() {
           throw new Error(error.message);
         }
 
-        login(email, data.session?.access_token);
+        login(email, data.session || undefined);
       } else {
         // Local developer session fallback when Supabase keys are unset
         login(email, "dev_authenticated_jwt_token");

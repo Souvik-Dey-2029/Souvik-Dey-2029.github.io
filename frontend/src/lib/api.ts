@@ -1,4 +1,4 @@
-import { getAuthToken } from "./supabase";
+import { getValidAccessToken, clearAuthSession, getSupabase } from "./supabase";
 import type {
   Project,
   Contract,
@@ -24,12 +24,13 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "";
  */
 async function apiRequest<T>(
   endpoint: string,
-  options: RequestInit = {}
+  options: RequestInit = {},
+  isRetry: boolean = false
 ): Promise<T> {
-  const token = await getAuthToken();
+  const token = await getValidAccessToken();
 
   const headers: Record<string, string> = {
-    ...(options.headers as Record<string, string> || {}),
+    ...((options.headers as Record<string, string>) || {}),
   };
 
   // Attach Supabase JWT Bearer token if available
@@ -48,12 +49,39 @@ async function apiRequest<T>(
     headers,
   });
 
+  // Handle 401 Unauthorized responses with single retry after refreshing token
+  if (response.status === 401 && !isRetry) {
+    const supabase = getSupabase();
+    if (supabase) {
+      try {
+        const { data: refreshData, error: refreshError } = await supabase.auth.refreshSession();
+        if (!refreshError && refreshData?.session?.access_token) {
+          return apiRequest<T>(endpoint, options, true);
+        }
+      } catch {
+        // Refresh failed
+      }
+    }
+
+    // If session could not be refreshed and request returned 401, session is invalid
+    if (typeof window !== "undefined") {
+      await clearAuthSession();
+      const path = window.location.pathname;
+      if (!["/", "/login", "/register", "/forgot-password"].includes(path)) {
+        window.location.href = `/login?redirect=${encodeURIComponent(path + window.location.search)}`;
+      }
+    }
+  }
+
   if (!response.ok) {
     let errorMessage = `HTTP Error ${response.status}: ${response.statusText}`;
     try {
       const errorJson = await response.json();
       if (errorJson.detail) {
-        errorMessage = typeof errorJson.detail === "string" ? errorJson.detail : JSON.stringify(errorJson.detail);
+        errorMessage =
+          typeof errorJson.detail === "string"
+            ? errorJson.detail
+            : JSON.stringify(errorJson.detail);
       }
     } catch {
       // Use fallback error message

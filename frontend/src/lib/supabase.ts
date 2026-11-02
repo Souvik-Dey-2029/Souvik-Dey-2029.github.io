@@ -1,22 +1,26 @@
-import { createClient, SupabaseClient, Session } from "@supabase/supabase-js";
+import { createClient, SupabaseClient, Session, User } from "@supabase/supabase-js";
 
+// Read Supabase environment variables from Next.js public env
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
 
+// Verify if genuine Supabase credentials are configured
 export const isSupabaseConfigured = Boolean(
   supabaseUrl &&
   supabaseAnonKey &&
+  !supabaseUrl.includes("your-project-ref") &&
   !supabaseUrl.includes("your-project-id")
 );
 
-// 14 days in milliseconds
-export const INACTIVITY_TIMEOUT_MS = 14 * 24 * 60 * 60 * 1000;
-const LAST_ACTIVITY_KEY = "er_auth_last_activity_ts";
-const PERSISTENT_SESSION_KEY = "er_authenticated_session";
-
-// Singleton instance of Supabase Client
+// Singleton Supabase Client instance
 let supabaseInstance: SupabaseClient | null = null;
 
+// Key used strictly for offline local development fallback
+const DEV_SESSION_KEY = "er_dev_offline_session";
+
+/**
+ * Returns the singleton Supabase client configured for persistent browser sessions.
+ */
 export function getSupabase(): SupabaseClient | null {
   if (!isSupabaseConfigured) {
     return null;
@@ -27,6 +31,7 @@ export function getSupabase(): SupabaseClient | null {
         persistSession: true,
         autoRefreshToken: true,
         detectSessionInUrl: true,
+        storage: typeof window !== "undefined" ? window.localStorage : undefined,
       },
     });
   }
@@ -34,160 +39,123 @@ export function getSupabase(): SupabaseClient | null {
 }
 
 /**
- * Updates the user inactivity timestamp.
- * Throttled to execute at most once per 60 seconds to avoid excessive storage writes.
+ * Retrieves the current valid JWT access token, automatically refreshing expired sessions via Supabase.
  */
-let lastThrottleTime = 0;
-export function recordUserActivity(): void {
-  if (typeof window === "undefined") return;
-  const now = Date.now();
-  if (now - lastThrottleTime > 60_000) {
-    lastThrottleTime = now;
+export async function getValidAccessToken(): Promise<string | null> {
+  if (typeof window === "undefined") return null;
+
+  const supabase = getSupabase();
+  if (supabase) {
     try {
-      localStorage.setItem(LAST_ACTIVITY_KEY, now.toString());
-    } catch {
-      // Ignore quota errors
+      // 1. Check existing session from Supabase storage
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) {
+        console.warn("Error reading Supabase session:", sessionError.message);
+        return null;
+      }
+
+      const session = sessionData?.session;
+      if (!session) return null;
+
+      // 2. If token is expired or within 60 seconds of expiration, refresh it immediately
+      const expiresAt = session.expires_at ? session.expires_at * 1000 : 0;
+      const isExpiringSoon = expiresAt > 0 && Date.now() >= expiresAt - 60_000;
+
+      if (isExpiringSoon) {
+        const { data: refreshData, error: refreshError } = await supabase.auth.refreshSession();
+        if (refreshError) {
+          console.warn("Failed to refresh Supabase session:", refreshError.message);
+          return null;
+        }
+        return refreshData?.session?.access_token || null;
+      }
+
+      return session.access_token;
+    } catch (err) {
+      console.warn("Unexpected error getting access token:", err);
+      return null;
     }
   }
-}
 
-/**
- * Checks whether user session has expired due to 14 days of inactivity.
- */
-export function isSessionExpiredDueToInactivity(): boolean {
-  if (typeof window === "undefined") return false;
+  // Fallback for offline local development when Supabase credentials are not configured
   try {
-    const lastActivityStr = localStorage.getItem(LAST_ACTIVITY_KEY);
-    if (!lastActivityStr) return false;
-    const lastActivity = parseInt(lastActivityStr, 10);
-    if (isNaN(lastActivity)) return false;
-    return Date.now() - lastActivity > INACTIVITY_TIMEOUT_MS;
+    const devSession = localStorage.getItem(DEV_SESSION_KEY);
+    if (devSession) {
+      const parsed = JSON.parse(devSession);
+      return parsed?.token || null;
+    }
   } catch {
-    return false;
+    // Ignore JSON parse errors
   }
+
+  return null;
 }
 
+
 /**
- * Clears the active session and inactivity tracking.
+ * Clears the active session and signs out from Supabase Auth.
  */
 export async function clearAuthSession(): Promise<void> {
-  if (typeof window !== "undefined") {
-    try {
-      localStorage.removeItem(LAST_ACTIVITY_KEY);
-      localStorage.removeItem(PERSISTENT_SESSION_KEY);
-      localStorage.removeItem("exploitreplay_demo_token");
-      // Clear cookie
-      document.cookie = "er_authenticated=; path=/; max-age=0; SameSite=Lax";
-    } catch {
-      // Ignore
-    }
-  }
-
   const supabase = getSupabase();
   if (supabase) {
     try {
       await supabase.auth.signOut();
+    } catch (err) {
+      console.warn("Supabase sign out error:", err);
+    }
+  }
+
+  if (typeof window !== "undefined") {
+    try {
+      localStorage.removeItem(DEV_SESSION_KEY);
+      localStorage.removeItem("er_user_email");
+      // Clear legacy cookie if present
+      document.cookie = "er_authenticated=; path=/; max-age=0; SameSite=Lax";
     } catch {
-      // Ignore
+      // Ignore storage access errors
     }
   }
 }
 
 /**
- * Sets local session status after successful sign in or registration.
+ * Saves a local offline session when running without external Supabase credentials.
  */
-export function setLocalSessionActive(token?: string, userEmail?: string): void {
+export function setDevOfflineSession(email: string, token: string = "dev_authenticated_jwt_token"): void {
   if (typeof window === "undefined") return;
-  const now = Date.now();
-  localStorage.setItem(LAST_ACTIVITY_KEY, now.toString());
-  localStorage.setItem(PERSISTENT_SESSION_KEY, JSON.stringify({
-    authenticated: true,
-    email: userEmail || "auditor@exploitreplay.io",
-    token: token || "er_live_session_token",
-    loginTime: now,
-  }));
-  // Set lightweight http-friendly cookie so middleware or client checks can read session state
-  document.cookie = `er_authenticated=true; path=/; max-age=${14 * 24 * 3600}; SameSite=Lax`;
+  try {
+    localStorage.setItem(
+      DEV_SESSION_KEY,
+      JSON.stringify({
+        authenticated: true,
+        email,
+        token,
+        savedAt: Date.now(),
+      })
+    );
+    localStorage.setItem("er_user_email", email);
+  } catch {
+    // Ignore storage quota errors
+  }
 }
 
 /**
- * Checks if there is a currently valid, non-expired session.
+ * Checks whether an offline developer session exists.
  */
-export async function checkSessionValid(): Promise<boolean> {
-  if (typeof window === "undefined") return false;
-
-  // 1. Check inactivity timeout
-  if (isSessionExpiredDueToInactivity()) {
-    await clearAuthSession();
-    return false;
-  }
-
-  // 2. Check Supabase session if configured
-  const supabase = getSupabase();
-  if (supabase) {
-    try {
-      const { data } = await supabase.auth.getSession();
-      if (data?.session) {
-        recordUserActivity();
-        return true;
-      }
-    } catch {
-      // Continue to local check
-    }
-  }
-
-  // 3. Check persistent session
-  const sessionStr = localStorage.getItem(PERSISTENT_SESSION_KEY);
-  if (sessionStr) {
-    try {
-      const session = JSON.parse(sessionStr);
-      if (session?.authenticated) {
-        recordUserActivity();
-        return true;
-      }
-    } catch {
-      // Continue
-    }
-  }
-
-  return false;
-}
-
-/**
- * Returns the current JWT access token or null if unauthenticated.
- */
-export async function getAuthToken(): Promise<string | null> {
+export function getDevOfflineSession(): { email: string; token: string } | null {
   if (typeof window === "undefined") return null;
-
-  // Inactivity check
-  if (isSessionExpiredDueToInactivity()) {
-    await clearAuthSession();
-    return null;
-  }
-
-  recordUserActivity();
-
-  const supabase = getSupabase();
-  if (supabase) {
-    try {
-      const { data } = await supabase.auth.getSession();
-      if (data?.session?.access_token) {
-        return data.session.access_token;
-      }
-    } catch {
-      // Fallback
+  try {
+    const raw = localStorage.getItem(DEV_SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed?.authenticated && parsed?.token) {
+      return { email: parsed.email, token: parsed.token };
     }
+  } catch {
+    // Ignore parse error
   }
-
-  const sessionStr = localStorage.getItem(PERSISTENT_SESSION_KEY);
-  if (sessionStr) {
-    try {
-      const parsed = JSON.parse(sessionStr);
-      if (parsed?.token) return parsed.token;
-    } catch {
-      // Ignore
-    }
-  }
-
-  return localStorage.getItem("exploitreplay_demo_token") || null;
+  return null;
 }
+
+// Backward-compatible alias for existing callers
+export const getAuthToken = getValidAccessToken;
+

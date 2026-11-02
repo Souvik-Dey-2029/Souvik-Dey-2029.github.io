@@ -55,6 +55,19 @@ class FoundryRunner:
         except Exception:
             return None
 
+    def _find_primary_contract_name(self, source_code: str, fallback_name: str) -> str:
+        """
+        Extracts the main non-abstract contract name from Solidity source code.
+        """
+        import re
+        matches = re.findall(r'(?<!abstract\s)contract\s+([A-Za-z0-9_]+)', source_code)
+        if matches:
+            return matches[-1]
+        all_matches = re.findall(r'contract\s+([A-Za-z0-9_]+)', source_code)
+        if all_matches:
+            return all_matches[-1]
+        return fallback_name.replace(".sol", "")
+
     async def execute_exploit_replay(
         self,
         contract_source: str,
@@ -126,7 +139,7 @@ class FoundryRunner:
                 with open(os.path.join(tmpdir, "foundry.toml"), "w", encoding="utf-8") as f:
                     f.write(foundry_toml)
 
-                clean_name = contract_name.replace(".sol", "")
+                clean_name = self._find_primary_contract_name(contract_source, contract_name)
                 target_path = os.path.join(src_dir, f"{clean_name}.sol")
                 with open(target_path, "w", encoding="utf-8") as f:
                     f.write(contract_source)
@@ -227,12 +240,14 @@ class FoundryRunner:
         2. Attack is blocked on patched code.
         3. Legitimate withdrawal functions normally.
         """
+        vuln_name = self._find_primary_contract_name(vulnerable_source, contract_name)
+        patched_name = self._find_primary_contract_name(patched_source, contract_name)
         vuln_res = await self.execute_exploit_replay(
-            vulnerable_source, vulnerability_type, f"{contract_name}Vuln",
+            vulnerable_source, vulnerability_type, vuln_name,
             compiler_version=compiler_version
         )
         patch_res = await self.execute_patch_test(
-            patched_source, contract_name=f"{contract_name}Patched",
+            patched_source, contract_name=patched_name,
             compiler_version=compiler_version
         )
 
@@ -312,7 +327,7 @@ class FoundryRunner:
                 with open(os.path.join(tmpdir, "foundry.toml"), "w", encoding="utf-8") as f:
                     f.write(foundry_toml)
 
-                clean_name = contract_name.replace(".sol", "")
+                clean_name = self._find_primary_contract_name(patched_source, contract_name)
                 with open(os.path.join(src_dir, f"{clean_name}.sol"), "w", encoding="utf-8") as f:
                     f.write(patched_source)
 

@@ -1,139 +1,303 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
 import { useRouter, usePathname } from "next/navigation";
+import { User, Session } from "@supabase/supabase-js";
 import {
-  checkSessionValid,
-  clearAuthSession,
-  setLocalSessionActive,
-  recordUserActivity,
   getSupabase,
+  clearAuthSession,
+  setDevOfflineSession,
+  getDevOfflineSession,
+  isSupabaseConfigured,
 } from "@/lib/supabase";
 
+// Define the shape of authentication context state and actions
 interface AuthContextType {
+  user: User | null;
+  session: Session | null;
   isAuthenticated: boolean;
   isLoading: boolean;
   userEmail: string | null;
-  login: (email: string, token?: string) => void;
+  login: (email: string, sessionOrToken?: Session | string, redirectTo?: string) => void;
   logout: () => Promise<void>;
+  refreshSession: () => Promise<Session | null>;
 }
 
+// Create React context for authentication with safe default values
 const AuthContext = createContext<AuthContextType>({
+  user: null,
+  session: null,
   isAuthenticated: false,
   isLoading: true,
   userEmail: null,
   login: () => {},
   logout: async () => {},
+  refreshSession: async () => null,
 });
 
+/**
+ * Custom hook to consume authentication context in any component.
+ */
 export const useAuth = () => useContext(AuthContext);
 
-// Routes accessible publicly without logging in
-const PUBLIC_ROUTES = ["/", "/login", "/register", "/forgot-password"];
+// Public routes that unauthenticated users can access freely
+const PUBLIC_ROUTES = [
+  "/",
+  "/login",
+  "/register",
+  "/forgot-password",
+  "/knowledge-base",
+];
 
+// Helper to determine whether a given pathname requires authentication
+function isProtectedRoute(pathname: string): boolean {
+  if (PUBLIC_ROUTES.includes(pathname)) {
+    return false;
+  }
+  // All dashboard, analysis, investigation, project, report, and setting routes are protected
+  return (
+    pathname.startsWith("/dashboard") ||
+    pathname.startsWith("/projects") ||
+    pathname.startsWith("/analyses") ||
+    pathname.startsWith("/findings") ||
+    pathname.startsWith("/workspace") ||
+    pathname.startsWith("/investigations") ||
+    pathname.startsWith("/reports") ||
+    pathname.startsWith("/settings")
+  );
+}
+
+/**
+ * Authentication provider component that manages Supabase sessions, token refreshing, and route protection.
+ */
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
+
+  const [session, setSession] = useState<Session | null>(null);
+  const [user, setUser] = useState<User | null>(null);
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [userEmail, setUserEmail] = useState<string | null>(null);
 
-  // Check initial authentication status
-  useEffect(() => {
-    let isMounted = true;
+  // Guard to prevent multiple simultaneous initialization evaluations
+  const isInitializedRef = useRef(false);
 
-    async function evaluateAuth() {
+  /**
+   * Refreshes the active Supabase session and updates state.
+   */
+  const refreshSession = useCallback(async (): Promise<Session | null> => {
+    const supabase = getSupabase();
+    if (!supabase) return null;
+
+    try {
+      const { data, error } = await supabase.auth.refreshSession();
+      if (error || !data.session) {
+        console.warn("Session refresh returned no session or error:", error?.message);
+        return null;
+      }
+      setSession(data.session);
+      setUser(data.session.user);
+      setUserEmail(data.session.user?.email || null);
+      setIsAuthenticated(true);
+      return data.session;
+    } catch (err) {
+      console.warn("Unexpected error during session refresh:", err);
+      return null;
+    }
+  }, []);
+
+  /**
+   * Evaluates the initial authentication state on application load.
+   */
+  useEffect(() => {
+    if (isInitializedRef.current) return;
+    isInitializedRef.current = true;
+
+    let isMounted = true;
+    const supabase = getSupabase();
+
+    async function initializeAuth() {
       try {
-        const isValid = await checkSessionValid();
-        if (isMounted) {
-          setIsAuthenticated(isValid);
-          if (isValid) {
-            const savedEmail = localStorage.getItem("er_user_email") || "auditor@exploitreplay.io";
-            setUserEmail(savedEmail);
+        if (supabase) {
+          // 1. Fetch current session from Supabase local persistence
+          const { data, error } = await supabase.auth.getSession();
+          if (error) {
+            console.warn("Supabase initial getSession error:", error.message);
+          }
+
+          let activeSession = data?.session || null;
+
+          // 2. If session exists but is expired, attempt to refresh it
+          if (activeSession) {
+            const expiresAt = activeSession.expires_at ? activeSession.expires_at * 1000 : 0;
+            if (expiresAt > 0 && Date.now() >= expiresAt - 30_000) {
+              const refreshed = await refreshSession();
+              if (refreshed) {
+                activeSession = refreshed;
+              }
+            }
+          }
+
+          if (isMounted) {
+            if (activeSession) {
+              setSession(activeSession);
+              setUser(activeSession.user);
+              setUserEmail(activeSession.user?.email || null);
+              setIsAuthenticated(true);
+            } else {
+              setSession(null);
+              setUser(null);
+              setUserEmail(null);
+              setIsAuthenticated(false);
+            }
+          }
+        } else {
+          // Offline developer mode fallback when Supabase keys are not set
+          const devSession = getDevOfflineSession();
+          if (isMounted) {
+            if (devSession) {
+              setIsAuthenticated(true);
+              setUserEmail(devSession.email);
+            } else {
+              setIsAuthenticated(false);
+              setUserEmail(null);
+            }
           }
         }
       } catch (err) {
-        if (isMounted) setIsAuthenticated(false);
+        console.error("Authentication initialization failed:", err);
+        if (isMounted) {
+          setIsAuthenticated(false);
+        }
       } finally {
-        if (isMounted) setIsLoading(false);
+        if (isMounted) {
+          setIsLoading(false);
+        }
       }
     }
 
-    evaluateAuth();
+    initializeAuth();
 
-    // Listen to Supabase auth state change if configured
-    const supabase = getSupabase();
-    let authListener: any = null;
+    // 3. Subscribe to Supabase authentication state changes
+    let subscription: { unsubscribe: () => void } | null = null;
     if (supabase) {
-      const { data } = supabase.auth.onAuthStateChange(async (event, session) => {
-        if (session) {
-          setIsAuthenticated(true);
-          setUserEmail(session.user?.email || null);
-          recordUserActivity();
-        } else if (event === "SIGNED_OUT") {
-          setIsAuthenticated(false);
-          setUserEmail(null);
-        }
-      });
-      authListener = data?.subscription;
-    }
+      const { data: authListener } = supabase.auth.onAuthStateChange(
+        async (event, newSession) => {
+          if (!isMounted) return;
 
-    // Attach user activity listeners to update the 14-day inactivity clock
-    const handleActivity = () => recordUserActivity();
-    window.addEventListener("pointerdown", handleActivity, { passive: true });
-    window.addEventListener("keydown", handleActivity, { passive: true });
+          if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED" || event === "USER_UPDATED") {
+            if (newSession) {
+              setSession(newSession);
+              setUser(newSession.user);
+              setUserEmail(newSession.user?.email || null);
+              setIsAuthenticated(true);
+            }
+          } else if (event === "SIGNED_OUT") {
+            setSession(null);
+            setUser(null);
+            setUserEmail(null);
+            setIsAuthenticated(false);
+          }
+          setIsLoading(false);
+        }
+      );
+      subscription = authListener?.subscription || null;
+    }
 
     return () => {
       isMounted = false;
-      if (authListener) authListener.unsubscribe();
-      window.removeEventListener("pointerdown", handleActivity);
-      window.removeEventListener("keydown", handleActivity);
+      if (subscription) {
+        subscription.unsubscribe();
+      }
     };
-  }, []);
+  }, [refreshSession]);
 
-  // Route protection & redirection handling:
-  // 1. Unauthenticated users accessing protected routes -> redirect to /login
-  // 2. Authenticated users visiting /login -> redirect to / (the landing page)
+  /**
+   * Enforces client-side route protection and handles redirection once authentication state resolves.
+   */
   useEffect(() => {
+    // Never make routing decisions while initial authentication evaluation is in progress
     if (isLoading) return;
 
-    const isPublic = PUBLIC_ROUTES.includes(pathname);
+    const requiresAuth = isProtectedRoute(pathname);
 
-    if (!isAuthenticated && !isPublic) {
-      // Unauthenticated access to protected route -> Redirect to login
-      router.replace("/login");
-    } else if (isAuthenticated && pathname === "/login") {
-      // Authenticated user on login page -> Redirect to original landing page (/)
-      router.replace("/");
+    if (!isAuthenticated && requiresAuth) {
+      // Unauthenticated user trying to visit a protected route: preserve target destination
+      const targetQuery = encodeURIComponent(
+        typeof window !== "undefined"
+          ? `${pathname}${window.location.search}`
+          : pathname
+      );
+      router.replace(`/login?redirect=${targetQuery}`);
+    } else if (isAuthenticated && (pathname === "/login" || pathname === "/register")) {
+      // Authenticated user landing on login or register: redirect to preserved target or dashboard
+      let destination = "/dashboard";
+      if (typeof window !== "undefined") {
+        const params = new URLSearchParams(window.location.search);
+        const redirectParam = params.get("redirect");
+        if (redirectParam && redirectParam.startsWith("/")) {
+          destination = redirectParam;
+        }
+      }
+      router.replace(destination);
     }
   }, [isAuthenticated, isLoading, pathname, router]);
 
-  const login = (email: string, token?: string) => {
-    setLocalSessionActive(token, email);
-    setIsAuthenticated(true);
-    setUserEmail(email);
-    localStorage.setItem("er_user_email", email);
-    // After login, redirect to the original landing page (/) as requested
-    router.push("/");
-  };
+  /**
+   * Sets authentication state on login and redirects to the intended destination.
+   */
+  const login = useCallback(
+    (email: string, sessionOrToken?: Session | string, redirectTo?: string) => {
+      setUserEmail(email);
+      setIsAuthenticated(true);
 
-  const logout = async () => {
+      if (sessionOrToken && typeof sessionOrToken === "object") {
+        setSession(sessionOrToken);
+        setUser(sessionOrToken.user);
+      } else {
+        const tokenString = typeof sessionOrToken === "string" ? sessionOrToken : "dev_authenticated_jwt_token";
+        setDevOfflineSession(email, tokenString);
+      }
+
+      // Determine where to send the user after login
+      let destination = redirectTo || "/dashboard";
+      if (!redirectTo && typeof window !== "undefined") {
+        const params = new URLSearchParams(window.location.search);
+        const redirectParam = params.get("redirect");
+        if (redirectParam && redirectParam.startsWith("/")) {
+          destination = redirectParam;
+        }
+      }
+
+      router.push(destination);
+    },
+    [router]
+  );
+
+  /**
+   * Signs the user out, cleans up authentication state, and redirects to login.
+   */
+  const logout = useCallback(async () => {
     await clearAuthSession();
-    setIsAuthenticated(false);
+    setSession(null);
+    setUser(null);
     setUserEmail(null);
-    localStorage.removeItem("er_user_email");
-    // After logout, landing page remains publicly accessible
-    router.replace("/");
-  };
+    setIsAuthenticated(false);
+    router.replace("/login");
+  }, [router]);
 
   return (
     <AuthContext.Provider
       value={{
+        user,
+        session,
         isAuthenticated,
         isLoading,
         userEmail,
         login,
         logout,
+        refreshSession,
       }}
     >
       {children}

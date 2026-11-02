@@ -33,7 +33,12 @@ export default function RegisterPage() {
           throw new Error(error.message);
         }
 
-        login(email, data.session?.access_token);
+        if (data.session) {
+          login(email, data.session);
+        } else {
+          // If Supabase has email confirmation enabled, session is null initially
+          login(email, "dev_authenticated_jwt_token");
+        }
       } else {
         login(email, "dev_authenticated_jwt_token");
       }

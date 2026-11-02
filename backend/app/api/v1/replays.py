@@ -193,14 +193,14 @@ async def verify_patch(
         finding_id=finding.id,
         incident_id=req.incident_id,
         test_framework="foundry",
-        status=patch_run["status"],
-        result_state=patch_run["result_state"],
-        execution_trace=patch_run["execution_trace"],
-        gas_used=patch_run["gas_used"],
-        duration_ms=patch_run["duration_ms"],
-        stdout=patch_run["stdout"],
-        stderr=patch_run["stderr"],
-        error_message=patch_run["error_message"],
+        status=patch_run.get("status", "completed"),
+        result_state=patch_run.get("result_state", "NOT_REPRODUCED"),
+        execution_trace=patch_run.get("execution_trace", patch_run.get("stdout", "")),
+        gas_used=patch_run.get("gas_used"),
+        duration_ms=patch_run.get("duration_ms", 0),
+        stdout=patch_run.get("stdout", ""),
+        stderr=patch_run.get("stderr", ""),
+        error_message=patch_run.get("error_message"),
         executed_at=get_utc_now()
     )
     db.add(execution)
