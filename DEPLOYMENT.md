@@ -1,26 +1,28 @@
-# ExploitReplay — Vercel Production Deployment Guide
+# ExploitReplay — Single Combined Vercel Deployment Guide
 
-This guide details the complete procedure for deploying **ExploitReplay** (Next.js frontend + FastAPI backend) as a single project under one domain on **Vercel**.
+This guide describes how to deploy **ExploitReplay** (Next.js frontend + Python FastAPI backend) as **one combined Vercel project on a single domain**.
 
 ---
 
-## 1. Architecture Overview on Vercel
+## 1. Architecture: One Combined Vercel Deployment
 
 ```
-                        ┌────────────────────────────────────────────────┐
-                        │            Vercel Unified Domain               │
-                        │        https://exploitreplay.vercel.app        │
-                        └───────────────────────┬────────────────────────┘
-                                                │
-                       ┌────────────────────────┴────────────────────────┐
-                       │                                                 │
-          /api/v1/* or /api/*                                         /*
-                       ▼                                                 ▼
-        ┌─────────────────────────────┐                   ┌─────────────────────────────┐
-        │   Python Serverless Func    │                   │      Next.js App Router     │
-        │       (api/index.py)        │                   │         (frontend/*)        │
-        │    FastAPI + SQLAlchemy     │                   │     React 19 + Tailwind     │
-        └──────────────┬──────────────┘                   └─────────────────────────────┘
+                          ┌────────────────────────────────────────────────────────┐
+                          │                 Single Vercel Project                  │
+                          │          https://your-exploitreplay.vercel.app         │
+                          └───────────────────────────┬────────────────────────────┘
+                                                      │
+                       ┌──────────────────────────────┴──────────────────────────────┐
+                       │                                                             │
+         /api/v1/* and /api/*                                                     /*
+                       │                                                             │
+                       ▼                                                             ▼
+        ┌─────────────────────────────┐                               ┌─────────────────────────────┐
+        │       Backend Service       │                               │      Frontend Service       │
+        │       (root: backend/)      │                               │      (root: frontend/)      │
+        │        FastAPI + ASGI       │                               │     Next.js App Router      │
+        │      entrypoint: main:app   │                               │     React 19 + Tailwind     │
+        └──────────────┬──────────────┘                               └─────────────────────────────┘
                        │
        ┌───────────────┴───────────────┐
        ▼                               ▼
@@ -31,143 +33,128 @@ This guide details the complete procedure for deploying **ExploitReplay** (Next.
 └──────────────┘              └────────────────┘
 ```
 
-* **Frontend:** Next.js 16 (App Router) serving the Neo-Brutalist user interface.
-* **Backend:** FastAPI running as a Vercel Serverless Function via `api/index.py` using Python 3.12 runtime.
-* **Routing:** `vercel.json` maps all `/api/*` and `/api/v1/*` requests directly to `api/index.py`. The frontend issues relative HTTP requests (`/api/v1/...`), ensuring zero CORS friction and no domain fragmentation.
-* **Database & Persistence:** Supabase PostgreSQL with asynchronous connection pooling (`asyncpg`). Contract files are stored in Supabase Storage (`contracts` bucket).
+* **Single Domain:** Both the frontend user interface and the FastAPI backend are served from the exact same domain (e.g., `https://exploitreplay.vercel.app`).
+* **Zero CORS Friction:** The Next.js frontend calls the API relatively (`/api/v1/...`).
+* **Persistent External Storage:** Contract uploads are stored in Supabase Storage (`contracts` bucket) rather than local serverless filesystems.
+* **Database Connection Pooling:** PostgreSQL connectivity uses `asyncpg` configured with small connection pools and recycling to work with Supabase's transaction pooler.
 
 ---
 
-## 2. Prerequisites & External Infrastructure
+## 2. Configuration Strategy: Preferred & Fallback
 
-Before deploying to Vercel, ensure you have:
+### Preferred: Vercel Services (`vercel.json`)
+The repository root [`vercel.json`](file:///d:/Development/Projects/TEAM%20PROJECTS/ExploitReplay/vercel.json) uses the official Vercel Services specification (available in Beta across Hobby, Pro, and Enterprise tiers):
+```json
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "frontend": {
+      "root": "frontend/",
+      "framework": "nextjs"
+    },
+    "backend": {
+      "root": "backend/",
+      "framework": "fastapi",
+      "entrypoint": "main:app"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/v1/:path*",
+      "destination": { "service": "backend" }
+    },
+    {
+      "source": "/api/:path*",
+      "destination": { "service": "backend" }
+    },
+    {
+      "source": "/(.*)",
+      "destination": { "service": "frontend" }
+    }
+  ]
+}
+```
 
-1. **A Supabase Account & Project:**
-   - Create a project at [supabase.com](https://supabase.com).
-   - Navigate to **Project Settings -> Database** to copy the PostgreSQL connection URI.
-   - Navigate to **Project Settings -> API & Auth** to copy the Project URL, Anon Key, Service Role Key, and JWT Secret.
-   - Navigate to **Storage** and create a bucket named `contracts` (Private).
-   - In Supabase SQL Editor, run both schema migrations from the repository:
-     * `database/schema/001_initial_schema.sql`
-     * `database/schema/002_exploit_replay_and_payments.sql`
-
-2. **A Vercel Account:**
-   - Connect your GitHub repository to Vercel at [vercel.com/new](https://vercel.com/new).
+### Fallback: Python API Functions (`vercel.serverless-fallback.json`)
+If your Vercel account cannot use Services, the repository also includes a tested fallback:
+* Entrypoint: `api/index.py` (which wraps `backend/app/main.py`).
+* Dependencies: root `requirements.txt`.
+* To activate: rename `vercel.serverless-fallback.json` to `vercel.json`.
 
 ---
 
 ## 3. Environment Variables Configuration
 
-Set the following environment variables in your **Vercel Project Settings -> Environment Variables**:
+Set these variables in your **Vercel Project Settings > Environment Variables** (applied to Production & Preview):
 
-| Variable Name | Environment | Example / Format | Purpose |
+| Variable Name | Required | Example / Recommended Value | Description |
 |---|---|---|---|
-| `ENVIRONMENT` | Production | `production` | Enables strict production fail-closed security. |
-| `DATABASE_URL` | Production | `postgresql+asyncpg://postgres.[REF]:[PASS]@aws-0-[REGION].pooler.supabase.com:6543/postgres?ssl=require` | Supabase connection string (use Transaction pooler port 6543 for serverless). |
-| `SUPABASE_URL` | Production | `https://[REF].supabase.co` | Supabase API URL. |
-| `SUPABASE_ANON_KEY` | Production | `eyJhbGciOi...` | Supabase public client anonymous key. |
-| `SUPABASE_SERVICE_ROLE_KEY` | Production | `eyJhbGciOi...` | Supabase backend admin key (for storage uploads & admin operations). |
-| `SUPABASE_JWT_SECRET` | Production | `your-supabase-jwt-secret` | Verifies user bearer tokens strictly (fails closed if missing). |
-| `STORAGE_BUCKET_CONTRACTS` | Production | `contracts` | Bucket for Solidity contract uploads. |
-| `STORAGE_BUCKET_REPORTS` | Production | `reports` | Bucket for generated audit reports. |
-| `DEV_AUTH_BYPASS` | Production | `False` | Must remain `False` in production. |
-| `CORS_ORIGINS` | Production | `https://yourdomain.com,https://your-project.vercel.app` | Allowed CORS origins. |
-| `NEXT_PUBLIC_SUPABASE_URL` | Production | `https://[REF].supabase.co` | Used by frontend Supabase client auth. |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Production | `eyJhbGciOi...` | Frontend Supabase anonymous key. |
-| `NEXT_PUBLIC_API_URL` | Production | *(Leave empty)* | When empty, frontend makes relative requests (`/api/v1/...`) to the same domain. |
+| `ENVIRONMENT` | Yes | `production` | Enables strict production fail-closed security. |
+| `DATABASE_URL` | Yes | `postgresql+asyncpg://postgres.[REF]:[PASS]@aws-0-[REGION].pooler.supabase.com:6543/postgres?ssl=require` | Supabase Transaction Pooler connection string (Port 6543). |
+| `SUPABASE_URL` | Yes | `https://[REF].supabase.co` | Supabase project API URL. |
+| `SUPABASE_ANON_KEY` | Yes | `eyJhbGciOi...` | Supabase public anonymous client key. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Yes | `eyJhbGciOi...` | Supabase service-role key for backend storage uploads. |
+| `SUPABASE_JWT_SECRET` | Yes | `your-jwt-secret` | Strictly validates user session JWTs. Fails closed if missing. |
+| `STORAGE_BUCKET_CONTRACTS` | Yes | `contracts` | Supabase Storage bucket for Solidity source files. |
+| `STORAGE_BUCKET_REPORTS` | Yes | `reports` | Supabase Storage bucket for audit reports. |
+| `DEV_AUTH_BYPASS` | Yes | `False` | Must remain `False` in production. |
+| `NEXT_PUBLIC_SUPABASE_URL` | Yes | `https://[REF].supabase.co` | Supabase URL for client-side authentication. |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Yes | `eyJhbGciOi...` | Anonymous key for client-side authentication. |
+| `NEXT_PUBLIC_API_URL` | Yes | *(Leave Empty)* | Leave empty so all frontend requests use relative paths (`/api/v1/...`). |
 | `FOUNDRY_EXECUTION_SERVICE_URL` | Optional | `https://runner.yourdomain.com` | External runner URL for dynamic EVM replays. |
-| `FOUNDRY_EXECUTION_SERVICE_API_KEY` | Optional | `secret-token` | Auth key for external Foundry runner service. |
+| `FOUNDRY_EXECUTION_SERVICE_API_KEY` | Optional | `your-secret-token` | Auth key for external Foundry runner service. |
 | `PAYPAL_CLIENT_ID` | Optional | `A...` | PayPal REST API client ID. |
 | `PAYPAL_CLIENT_SECRET` | Optional | `E...` | PayPal REST API secret. |
-| `PAYPAL_ENVIRONMENT` | Optional | `sandbox` or `live` | PayPal gateway mode. |
+| `PAYPAL_ENVIRONMENT` | Optional | `sandbox` | PayPal mode (`sandbox` or `live`). |
 
 ---
 
-## 4. Vercel Deployment Steps
+## 4. Vercel Dashboard Settings (Step-by-Step)
 
-### Option A: Via Vercel Web Dashboard (Recommended)
-
-1. Push your latest code to your GitHub repository.
-2. In Vercel, click **Add New -> Project**, then import your `ExploitReplay` repository.
-3. Keep the **Root Directory** as `./` (the repository root).
-4. Vercel automatically detects `vercel.json` and configures the builds.
-5. In the **Environment Variables** section, paste all variables from the table above.
-6. Click **Deploy**.
-
-### Option B: Via Vercel CLI
-
-```bash
-# 1. Install Vercel CLI
-npm install -g vercel
-
-# 2. Login to Vercel
-vercel login
-
-# 3. Deploy to preview
-vercel
-
-# 4. Deploy to production
-vercel --prod
-```
+1. Open [vercel.com/new](https://vercel.com/new) and import your Git repository (`ExploitReplay`).
+2. **Project Name:** `exploitreplay` (or your chosen project name).
+3. **Framework Preset:** Select **Next.js** or leave as **Other** (Vercel Services automatically detects `frontend/` as Next.js and `backend/` as FastAPI from `vercel.json`).
+4. **Root Directory:** Keep as `./` (the root of the repository). **Do NOT** change it to `frontend` or `backend`.
+5. **Build & Output Settings:** Leave all switches default (managed automatically by `vercel.json`).
+6. **Environment Variables:** Paste all required variables listed above.
+7. Click **Deploy**.
 
 ---
 
-## 5. Execution Environment & Foundry Replay Capabilities
+## 5. Critical Foundry Limitation & Architectural Handling
 
-### What Runs Natively on Vercel
-- **Solidity AST Parsing & Control Flow:** 100% functional inside Python 3.12 serverless function via `solidity_ast.py`.
-- **Checks-Effects-Interactions (CEI) & Low-Level Call Detection:** 100% functional.
-- **Historical Exploit Intelligence & Hybrid BM25 Retrieval:** 100% functional.
-- **Authentication & Authorization:** 100% functional with strict Supabase JWT verification.
-- **Contract Upload & Storage:** 100% functional with Supabase Storage buckets.
-- **Reports & Dashboard:** 100% functional.
-- **PayPal Order Creation & Entitlements:** 100% functional.
+### The Constraint
+Vercel serverless environments have read-only filesystems (except `/tmp`), short execution timeouts (max 30s–60s), and lack the toolchain to compile or bundle native Foundry (`forge` / `anvil`) binaries.
 
-### Foundry Replay Execution (EVM Simulation)
-* **Vercel Constraint:** Vercel Serverless Functions have read-only filesystems (except `/tmp`), execution timeouts (max 30-60s), and do not include the Rust/C++ toolchain to bundle native Foundry (`forge` / `anvil`) binaries.
-* **Handled Behavior:**
-  1. If `FOUNDRY_EXECUTION_SERVICE_URL` is configured, the backend delegates EVM test execution to your dedicated runner.
-  2. If running without an external runner, the backend performs deterministic structural AST verification and returns a transparent diagnostic notice:
-     ```
-     Target Contract: VaultRouter.sol
-     Vulnerability Class: Reentrancy (CEI Pattern Violation)
-     Execution Mode: Structural AST Taint Verification (Foundry CLI absent in serverless host)
-     ```
-  3. The platform **never simulates fake forge execution** or claims successful exploit reproduction without verified proof.
-
----
-
-## 6. Post-Deployment Verification Checklist
-
-Once deployed, verify the critical pathways:
-
-1. **Service Health Check:**
-   Visit `https://[YOUR-VERCEL-DOMAIN]/api/v1/health`
-   Expected response:
-   ```json
-   {
-     "status": "healthy",
-     "version": "1.0.0",
-     "environment": "production",
-     "database": "connected"
-   }
+### The Solution Implemented in Code
+1. **Delegation to External Worker:** If `FOUNDRY_EXECUTION_SERVICE_URL` is set, `backend/app/services/foundry_runner.py` sends the contract and synthesized harness to your external runner (e.g. on Railway, AWS ECS, or Render) and returns the verified result.
+2. **Deterministic Diagnostic Mode:** If no external runner is configured, the backend performs static AST verification and returns a clear, transparent status notice:
    ```
+   Target Contract: VaultRouter.sol
+   Vulnerability Class: Reentrancy (CEI Pattern Violation)
+   Execution Mode: Structural AST Taint Verification (Foundry CLI absent in serverless host)
+   ```
+   **The platform never simulates fake forge execution or fabricates exploit success.**
 
-2. **Frontend UI Loading:**
-   Visit `https://[YOUR-VERCEL-DOMAIN]`
-   - Verify warm ivory Neo-Brutalist theme renders with interactive security data field.
-   - Confirm 3D hero terminal and custom cursor function smoothly.
+---
+
+## 6. Verification Checklist
+
+1. **Health Check:**
+   `GET https://[YOUR-DOMAIN]/api/v1/health`
+   Returns HTTP 200 with `status: "healthy"`.
+
+2. **Public Landing Page:**
+   `GET https://[YOUR-DOMAIN]/`
+   Renders the Neo-Brutalist landing page with the interactive security-data background.
 
 3. **User Authentication:**
-   - Sign up or log in via `/register` or `/login`.
-   - Verify JWT token is generated and attached to API calls.
+   Sign in or register at `/login` or `/register`.
+   Validates JWT token and creates a session that persists across refreshes with a 14-day inactivity timeout.
 
-4. **Contract Upload & AST Security Scan:**
-   - Go to `/analyses/new`.
-   - Upload `VaultRouter.sol` or paste vulnerable reentrancy source code.
-   - Confirm analysis completes and discovers reentrancy CEI pattern findings.
+4. **AST Contract Analysis:**
+   Upload `VaultRouter.sol` or enter Solidity code at `/analyses/new`.
+   Verifies that AST analysis parses the contract and populates security findings.
 
-5. **Historical Exploit Corpus Retrieval:**
-   - Go to `/knowledge-base`.
-   - Confirm vetted incidents (The DAO, Cream Finance, Parity Multisig) are retrieved from database.
-
+5. **Historical Exploit Retrieval:**
+   Browse `/knowledge-base` to query the seeded incident corpus.
