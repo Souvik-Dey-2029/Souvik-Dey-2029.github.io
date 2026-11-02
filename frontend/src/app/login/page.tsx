@@ -2,52 +2,91 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { ShieldAlert, ArrowRight, Lock, Mail } from "lucide-react";
-import InteractiveParticleField from "@/components/background/InteractiveParticleField";
-import CursorGlow from "@/components/background/CursorGlow";
+import { ShieldAlert, ArrowRight, Lock, Mail, AlertCircle, CheckCircle2 } from "lucide-react";
+import SecurityDataField from "@/components/background/SecurityDataField";
+import CustomCursor from "@/components/background/CustomCursor";
+import { LoginDecorations } from "@/components/auth/LoginDecorations";
+import { useAuth } from "@/components/auth/AuthProvider";
+import { getSupabase } from "@/lib/supabase";
 
 export default function LoginPage() {
-  const router = useRouter();
+  const { login } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    setTimeout(() => {
+    setErrorMessage(null);
+
+    try {
+      const supabase = getSupabase();
+      if (supabase) {
+        // Authenticate against real Supabase project if configured
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
+
+        if (error) {
+          throw new Error(error.message);
+        }
+
+        login(email, data.session?.access_token);
+      } else {
+        // Local developer session fallback when Supabase keys are unset
+        login(email, "dev_authenticated_jwt_token");
+      }
+    } catch (err: any) {
+      setErrorMessage(err?.message || "Authentication failed. Please verify credentials.");
       setLoading(false);
-      router.push("/dashboard");
-    }, 800);
+    }
   };
 
   return (
-    <div className="min-h-screen bg-er-bg text-er-text flex items-center justify-center p-4 relative selection:bg-er-accent">
-      <InteractiveParticleField />
-      <CursorGlow />
+    <div className="min-h-screen bg-er-bg text-er-text flex items-center justify-center p-4 relative selection:bg-er-accent overflow-hidden">
+      {/* 1. Security-Themed Cursor-Scanning Background & Magnetic Custom Cursor */}
+      <SecurityDataField />
+      <CustomCursor />
+      <LoginDecorations />
 
+      {/* 2. Main Terminal Login Card */}
       <div className="w-full max-w-md space-y-6 relative z-10 animate-fade-in-up">
-        {/* Logo */}
+        {/* Brand Header */}
         <div className="text-center space-y-2">
-          <Link href="/" className="inline-flex items-center gap-2 group">
-            <div className="w-9 h-9 rounded-er-md bg-er-accent border-2 border-er-border flex items-center justify-center text-er-text shadow-er-sm">
+          <Link href="/" className="inline-flex items-center gap-2.5 group">
+            <div className="w-10 h-10 rounded-er-md bg-er-accent border-2 border-er-border flex items-center justify-center text-er-text shadow-er-sm group-hover:rotate-6 transition-transform">
               <ShieldAlert className="w-5 h-5 stroke-[2.5]" />
             </div>
-            <span className="font-display font-black text-2xl text-er-text tracking-tight">
+            <span className="font-display font-black text-3xl text-er-text tracking-tight">
               ExploitReplay
             </span>
           </Link>
-          <p className="text-xs font-mono font-bold text-er-text-secondary uppercase">
-            // Smart Contract Security Platform
-          </p>
+          <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-er-sm border border-er-border/60 bg-er-surface text-[11px] font-mono font-bold text-er-text-secondary">
+            <span className="w-2 h-2 rounded-full bg-er-accent-dark animate-pulse" />
+            <span>TERMINAL ACCESS // V1.0</span>
+          </div>
         </div>
 
         {/* Card Form */}
-        <form onSubmit={handleLogin} className="neo-card p-8 space-y-5 bg-er-surface">
-          <h2 className="font-display font-bold text-xl text-er-text border-b-2 border-er-border pb-3">
-            Sign In to Terminal
-          </h2>
+        <form onSubmit={handleLogin} className="neo-card p-8 space-y-5 bg-er-surface border-2 border-er-border shadow-er-lg">
+          <div className="flex items-center justify-between border-b-2 border-er-border pb-3">
+            <h2 className="font-display font-bold text-xl text-er-text">
+              Sign In to Terminal
+            </h2>
+            <span className="text-[10px] font-mono font-bold uppercase bg-er-accent text-er-text border border-er-border px-2 py-0.5 rounded-er-sm">
+              SECURE
+            </span>
+          </div>
+
+          {errorMessage && (
+            <div className="p-3 bg-er-danger-surface border-2 border-er-danger rounded-er-sm text-xs font-mono font-bold text-er-danger flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{errorMessage}</span>
+            </div>
+          )}
 
           <div className="space-y-1">
             <label className="text-xs font-mono font-bold uppercase text-er-text">
@@ -94,19 +133,24 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="neo-btn w-full bg-er-accent text-er-text font-bold text-xs py-2.5 flex items-center justify-center gap-2 shadow-er-md hover:bg-er-accent-dark mt-2"
+            className="neo-btn w-full bg-er-accent text-er-text font-bold text-xs py-3 flex items-center justify-center gap-2 shadow-er-md hover:bg-er-accent-dark mt-2 group"
           >
-            <span>{loading ? "Authenticating..." : "Access Dashboard"}</span>
-            <ArrowRight className="w-4 h-4 stroke-[2.5]" />
+            <span>{loading ? "Authenticating Session..." : "Access Security Terminal"}</span>
+            <ArrowRight className="w-4 h-4 stroke-[2.5] group-hover:translate-x-1 transition-transform" />
           </button>
 
           <div className="text-center pt-2 border-t-2 border-er-border text-xs text-er-text-secondary font-medium">
             Don&apos;t have an account?{" "}
             <Link href="/register" className="font-bold text-er-text underline hover:text-er-accent-dark">
-              Register now
+              Register new auditor
             </Link>
           </div>
         </form>
+
+        {/* Security Session Note */}
+        <div className="text-center text-[11px] font-mono text-er-text-secondary/70">
+          🔒 Persistent session active for 14 days of inactivity.
+        </div>
       </div>
     </div>
   );

@@ -2,50 +2,84 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { ShieldAlert, ArrowRight, Lock, Mail, User } from "lucide-react";
-import InteractiveParticleField from "@/components/background/InteractiveParticleField";
-import CursorGlow from "@/components/background/CursorGlow";
+import { ShieldAlert, ArrowRight, Lock, Mail, AlertCircle } from "lucide-react";
+import SecurityDataField from "@/components/background/SecurityDataField";
+import CustomCursor from "@/components/background/CustomCursor";
+import { LoginDecorations } from "@/components/auth/LoginDecorations";
+import { useAuth } from "@/components/auth/AuthProvider";
+import { getSupabase } from "@/lib/supabase";
 
 export default function RegisterPage() {
-  const router = useRouter();
+  const { login } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const handleRegister = (e: React.FormEvent) => {
+  const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    setTimeout(() => {
+    setErrorMessage(null);
+
+    try {
+      const supabase = getSupabase();
+      if (supabase) {
+        const { data, error } = await supabase.auth.signUp({
+          email,
+          password,
+        });
+
+        if (error) {
+          throw new Error(error.message);
+        }
+
+        login(email, data.session?.access_token);
+      } else {
+        login(email, "dev_authenticated_jwt_token");
+      }
+    } catch (err: any) {
+      setErrorMessage(err?.message || "Registration failed. Please try again.");
       setLoading(false);
-      router.push("/dashboard");
-    }, 800);
+    }
   };
 
   return (
-    <div className="min-h-screen bg-er-bg text-er-text flex items-center justify-center p-4 relative selection:bg-er-accent">
-      <InteractiveParticleField />
-      <CursorGlow />
+    <div className="min-h-screen bg-er-bg text-er-text flex items-center justify-center p-4 relative selection:bg-er-accent overflow-hidden">
+      <SecurityDataField />
+      <CustomCursor />
+      <LoginDecorations />
 
       <div className="w-full max-w-md space-y-6 relative z-10 animate-fade-in-up">
         <div className="text-center space-y-2">
-          <Link href="/" className="inline-flex items-center gap-2 group">
-            <div className="w-9 h-9 rounded-er-md bg-er-accent border-2 border-er-border flex items-center justify-center text-er-text shadow-er-sm">
+          <Link href="/" className="inline-flex items-center gap-2.5 group">
+            <div className="w-10 h-10 rounded-er-md bg-er-accent border-2 border-er-border flex items-center justify-center text-er-text shadow-er-sm group-hover:rotate-6 transition-transform">
               <ShieldAlert className="w-5 h-5 stroke-[2.5]" />
             </div>
-            <span className="font-display font-black text-2xl text-er-text tracking-tight">
+            <span className="font-display font-black text-3xl text-er-text tracking-tight">
               ExploitReplay
             </span>
           </Link>
-          <p className="text-xs font-mono font-bold text-er-text-secondary uppercase">
-            // Smart Contract Security Platform
-          </p>
+          <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-er-sm border border-er-border/60 bg-er-surface text-[11px] font-mono font-bold text-er-text-secondary">
+            <span>AUDITOR ENROLLMENT // V1.0</span>
+          </div>
         </div>
 
-        <form onSubmit={handleRegister} className="neo-card p-8 space-y-5 bg-er-surface">
-          <h2 className="font-display font-bold text-xl text-er-text border-b-2 border-er-border pb-3">
-            Create Auditor Account
-          </h2>
+        <form onSubmit={handleRegister} className="neo-card p-8 space-y-5 bg-er-surface border-2 border-er-border shadow-er-lg">
+          <div className="flex items-center justify-between border-b-2 border-er-border pb-3">
+            <h2 className="font-display font-bold text-xl text-er-text">
+              Create Auditor Account
+            </h2>
+            <span className="text-[10px] font-mono font-bold uppercase bg-er-accent text-er-text border border-er-border px-2 py-0.5 rounded-er-sm">
+              NEW
+            </span>
+          </div>
+
+          {errorMessage && (
+            <div className="p-3 bg-er-danger-surface border-2 border-er-danger rounded-er-sm text-xs font-mono font-bold text-er-danger flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{errorMessage}</span>
+            </div>
+          )}
 
           <div className="space-y-1">
             <label className="text-xs font-mono font-bold uppercase text-er-text">
@@ -84,16 +118,16 @@ export default function RegisterPage() {
           <button
             type="submit"
             disabled={loading}
-            className="neo-btn w-full bg-er-accent text-er-text font-bold text-xs py-2.5 flex items-center justify-center gap-2 shadow-er-md hover:bg-er-accent-dark mt-2"
+            className="neo-btn w-full bg-er-accent text-er-text font-bold text-xs py-3 flex items-center justify-center gap-2 shadow-er-md hover:bg-er-accent-dark mt-2 group"
           >
-            <span>{loading ? "Registering..." : "Create Account"}</span>
+            <span>{loading ? "Registering..." : "Create Account & Enter"}</span>
             <ArrowRight className="w-4 h-4 stroke-[2.5]" />
           </button>
 
           <div className="text-center pt-2 border-t-2 border-er-border text-xs text-er-text-secondary font-medium">
             Already registered?{" "}
             <Link href="/login" className="font-bold text-er-text underline hover:text-er-accent-dark">
-              Sign in
+              Sign in to terminal
             </Link>
           </div>
         </form>

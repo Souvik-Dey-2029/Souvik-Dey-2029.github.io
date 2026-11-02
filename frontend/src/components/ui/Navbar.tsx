@@ -6,10 +6,10 @@ import { usePathname } from "next/navigation";
 import {
   ShieldAlert,
   Search,
-  Bell,
-  Play,
   Terminal,
+  LogOut,
 } from "lucide-react";
+import { useAuth } from "@/components/auth/AuthProvider";
 
 interface NavbarProps {
   onSearchClick?: () => void;
@@ -17,12 +17,13 @@ interface NavbarProps {
 
 export function Navbar({ onSearchClick }: NavbarProps) {
   const pathname = usePathname();
+  const { logout, userEmail } = useAuth();
 
   return (
     <header className="h-14 border-b-2 border-er-border bg-er-surface sticky top-0 z-40 px-4 md:px-6 flex items-center justify-between">
       {/* Brand */}
       <div className="flex items-center gap-3">
-        <Link href="/" className="flex items-center gap-2.5 group">
+        <Link href="/dashboard" className="flex items-center gap-2.5 group">
           <div className="w-8 h-8 rounded-er-md bg-er-accent border-2 border-er-border flex items-center justify-center text-er-text shadow-er-sm">
             <ShieldAlert className="w-4 h-4 stroke-[2.5]" />
           </div>
@@ -59,6 +60,15 @@ export function Navbar({ onSearchClick }: NavbarProps) {
           <Terminal className="w-3.5 h-3.5" />
           <span>New Analysis</span>
         </Link>
+
+        {/* Action: Logout */}
+        <button
+          onClick={() => logout()}
+          title="Sign out of security terminal"
+          className="p-1.5 rounded-er-sm border-2 border-er-border bg-er-surface hover:bg-er-danger-surface hover:text-er-danger transition-colors text-er-text-secondary shadow-er-sm"
+        >
+          <LogOut className="w-4 h-4" />
+        </button>
       </div>
     </header>
   );
