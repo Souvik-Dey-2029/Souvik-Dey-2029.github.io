@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+:root {
+  --background: #0B0D12;
+  --secondary-bg: #11141B;
+  --surface: #171B24;
+  --surface-hover: #1E232F;
+  --border: #232836;
+  --primary-text: #F4F6FA;
+  --secondary-text: #929BAA;
+  --accent: #6366F1;
+  --accent-hover: #4F46E5;
+}
+
+body {
+  background-color: var(--background);
+  color: var(--primary-text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  min-height: 100vh;
+}
+
+/* Custom scrollbars for technical code workspace */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0B0D12;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #232836;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #32384A;
+}
+
+/* Glassmorphism utility */
+.glass-panel {
+  background: rgba(23, 27, 36, 0.7);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(35, 40, 54, 0.8);
+}
