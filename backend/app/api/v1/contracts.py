@@ -60,7 +60,7 @@ async def upload_contract(
         source_code = content_bytes.decode("latin-1", errors="replace")
 
     # 4. Save to storage (Supabase or local fallback)
-    storage_path = await storage_service.save_contract_file(project_id, filename, content_bytes)
+    storage_path = await storage_service.save_contract_file(project_id, filename, content_bytes, user_id=current_user.user_id)
 
     # 5. Create database record
     new_contract = Contract(

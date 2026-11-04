@@ -23,18 +23,21 @@ class StorageService:
         self,
         project_id: str,
         filename: str,
-        content_bytes: bytes
+        content_bytes: bytes,
+        user_id: Optional[str] = None
     ) -> str:
         """
         Saves contract source file and returns its storage path identifier.
-        Prioritizes Supabase Storage bucket for persistence.
+        Prioritizes Supabase Storage bucket for persistence organized by user_id/project_id/filename.
         """
+        user_segment = user_id or "default"
+        storage_path = f"{user_segment}/{project_id}/{filename}"
+
         # If Supabase credentials are configured, upload to Supabase Storage Bucket
         if settings.SUPABASE_URL and settings.SUPABASE_SERVICE_ROLE_KEY:
             try:
                 from supabase import create_client
                 supabase = create_client(settings.SUPABASE_URL, settings.SUPABASE_SERVICE_ROLE_KEY)
-                storage_path = f"projects/{project_id}/{filename}"
                 # Upload to bucket
                 supabase.storage.from_(settings.STORAGE_BUCKET_CONTRACTS).upload(
                     path=storage_path,
@@ -42,13 +45,13 @@ class StorageService:
                     file_options={"content-type": "text/plain", "upsert": "true"}
                 )
                 return storage_path
-            except Exception as e:
-                # If Supabase upload fails in production, log and fallback
+            except Exception:
+                # If Supabase upload fails, fall back to filesystem
                 pass
 
         # Fallback to local storage (ephemeral in serverless)
         try:
-            project_dir = self.local_storage_dir / project_id
+            project_dir = self.local_storage_dir / user_segment / project_id
             project_dir.mkdir(parents=True, exist_ok=True)
             file_path = project_dir / filename
             with open(file_path, "wb") as f:
@@ -56,6 +59,6 @@ class StorageService:
             return str(file_path)
         except Exception:
             # If filesystem is read-only, return a reference identifier
-            return f"projects/{project_id}/{filename}"
+            return storage_path
 
 storage_service = StorageService()
