@@ -54,3 +54,4 @@ Unlike generic SaaS interfaces, ExploitReplay pairs stark high-contrast develope
 
 ### 4.3 `CustomCursor.tsx`
 - A hardware-accelerated SVG targeting reticle and coordinate readout that tracks the pointer across the screen, snapping to interactive buttons and code blocks.
+

@@ -78,3 +78,4 @@ Executing untrusted Solidity exploit code presents specific attack vectors:
 - **Database Protection**: All database queries are executed via SQLAlchemy 2.0 async ORM with parameterized inputs, eliminating SQL injection.
 - **Tenant Isolation**: All queries for projects, contracts, and analyses filter by `user_id` derived from the cryptographically verified JWT, preventing Cross-User Insecure Direct Object References (IDOR).
 - **Environment Separation**: Secrets (`JWT_SECRET`, `SUPABASE_KEY`, `GEMINI_API_KEY`) are loaded via environment variables and never exposed to the client bundle. Only `NEXT_PUBLIC_*` variables are bundled into frontend assets.
+

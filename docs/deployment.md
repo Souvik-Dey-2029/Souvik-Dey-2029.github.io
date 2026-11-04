@@ -88,3 +88,4 @@ Once deployment completes:
 2. **Landing Page**: Visit `https://your-domain.vercel.app/`. Ensure the Neo-Brutalist landing page and interactive canvas render.
 3. **Authentication**: Test login via `/login` and verify that the session persists and redirects back to `/`.
 4. **Analysis Pipeline**: Submit a Solidity contract in `/workspace` and verify that findings and similar exploits populate.
+

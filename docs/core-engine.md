@@ -136,3 +136,4 @@ The AI module uses Google Gemini (via `GEMINI_API_KEY`) or fallback LLM provider
 
 1. **Precondition Derivation**: Translates low-level AST violations into practical attacker requirements (e.g., "Must possess flash loan liquidity of $\ge$ 1,000 ETH").
 2. **Unified Diff Generation**: Produces copy-pasteable Git diffs correcting state mutations to adhere to CEI or introducing OpenZeppelin reentrancy guards.
+
