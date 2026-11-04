@@ -212,6 +212,16 @@ class SecurityAnalysisEngine:
                 )
             )
 
+                # Deduplicate findings by title, file_path, and line_number
+        seen_keys = set()
+        deduped_findings: List[Finding] = []
+        for f in findings:
+            key = (f.title, f.file_path, f.line_number)
+            if key not in seen_keys:
+                seen_keys.add(key)
+                deduped_findings.append(f)
+        findings = deduped_findings
+
         return findings
 
 analysis_engine = SecurityAnalysisEngine()
