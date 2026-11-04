@@ -84,6 +84,18 @@ class FoundryRunner:
         """
         start_time = time.time()
 
+        if not contract_source or not contract_source.strip():
+            return {
+                "result_state": "FAILED",
+                "status": "failed",
+                "execution_trace": "Cannot execute replay: Contract source code is empty.",
+                "gas_used": None,
+                "duration_ms": 0,
+                "stdout": "",
+                "stderr": "Contract source is empty or missing.",
+                "error_message": "Empty contract source."
+            }
+
         if not self.is_foundry_available():
             duration_ms = int((time.time() - start_time) * 1000)
             return {
