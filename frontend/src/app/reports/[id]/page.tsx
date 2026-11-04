@@ -1,18 +1,68 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
+import { useParams } from "next/navigation";
 import { AppShell } from "@/components/layout/AppShell";
-import { FileText, Download, Printer, ShieldCheck } from "lucide-react";
+import { Download, Printer, ShieldAlert, ShieldCheck, AlertCircle, RefreshCw } from "lucide-react";
+import { api } from "@/lib/api";
+import type { ReportSummary } from "@/types";
 
 export default function ReportDetailPage() {
+  const params = useParams();
+  const analysisId = params?.id as string;
+
+  const [report, setReport] = useState<ReportSummary | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!analysisId) return;
+
+    let mounted = true;
+    async function loadReport() {
+      try {
+        setLoading(true);
+        setError(null);
+        const data = await api.getReport(analysisId);
+        if (mounted) {
+          setReport(data);
+        }
+      } catch (err: unknown) {
+        if (mounted) {
+          setError(err instanceof Error ? err.message : "Failed to load report data.");
+        }
+      } finally {
+        if (mounted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    loadReport();
+    return () => {
+      mounted = false;
+    };
+  }, [analysisId]);
+
+  const handleDownloadMarkdown = () => {
+    if (!analysisId) return;
+    const base = process.env.NEXT_PUBLIC_API_URL || "";
+    window.open(`${base}/api/v1/reports/${analysisId}/markdown`, "_blank");
+  };
+
+  const handlePrint = () => {
+    window.print();
+  };
+
   return (
     <AppShell>
       <div className="max-w-4xl mx-auto space-y-6 animate-fade-in-up">
+        {/* Header Actions */}
         <div className="flex items-center justify-between pb-4 border-b-2 border-er-border">
           <div>
             <div className="flex items-center gap-2">
               <h1 className="font-display text-2xl font-black text-er-text tracking-tight">
-                Audit Report: VaultRouter.sol
+                {report ? `Audit Report: ${report.contract_name}` : "Audit Report"}
               </h1>
               <span className="text-er-danger font-display font-black text-xl">///</span>
             </div>
@@ -22,47 +72,139 @@ export default function ReportDetailPage() {
           </div>
 
           <div className="flex items-center gap-2">
-            <button className="neo-btn bg-er-surface border-2 border-er-border text-xs font-bold px-3 py-1.5 flex items-center gap-1.5 shadow-er-sm">
+            <button
+              onClick={handlePrint}
+              disabled={loading || !report}
+              className="neo-btn bg-er-surface border-2 border-er-border text-xs font-bold px-3 py-1.5 flex items-center gap-1.5 shadow-er-sm hover:bg-er-surface-alt disabled:opacity-50"
+            >
               <Printer className="w-3.5 h-3.5" />
               <span>Print</span>
             </button>
-            <button className="neo-btn bg-er-accent text-er-text text-xs font-bold px-3 py-1.5 flex items-center gap-1.5 shadow-er-sm">
+            <button
+              onClick={handleDownloadMarkdown}
+              disabled={loading || !report}
+              className="neo-btn bg-er-accent text-er-text text-xs font-bold px-3 py-1.5 flex items-center gap-1.5 shadow-er-sm hover:brightness-105 disabled:opacity-50"
+            >
               <Download className="w-3.5 h-3.5" />
-              <span>Export PDF</span>
+              <span>Export Report</span>
             </button>
           </div>
         </div>
 
-        <div className="neo-card p-8 space-y-6 bg-er-surface">
-          <div className="flex justify-between items-center pb-4 border-b-2 border-er-border">
-            <div>
-              <div className="font-display font-bold text-lg text-er-text">Executive Summary</div>
-              <div className="text-xs font-mono text-er-text-secondary">Scan ID: REP-2026-8812</div>
-            </div>
-            <div className="text-right">
-              <span className="text-[11px] font-mono font-bold uppercase bg-er-danger text-white px-2 py-0.5 rounded-er-sm border border-er-border">
-                Risk Score: High
-              </span>
-            </div>
+        {/* Loading State */}
+        {loading && (
+          <div className="neo-card p-12 text-center space-y-3 bg-er-surface">
+            <RefreshCw className="w-8 h-8 mx-auto animate-spin text-er-text-secondary" />
+            <div className="font-display font-bold text-sm text-er-text">Generating Security Audit Report...</div>
+            <p className="text-xs text-er-text-secondary font-mono">Aggregating findings, AST metrics, and execution evidence.</p>
           </div>
+        )}
 
-          <p className="text-xs sm:text-sm text-er-text-secondary leading-relaxed font-medium">
-            The target contract `VaultRouter.sol` was scanned for common DeFi exploit patterns and static control-flow anomalies. The analysis uncovered 1 critical reentrancy vector mirroring historical exploits observed in the 2016 DAO incident.
-          </p>
+        {/* Error State */}
+        {error && (
+          <div className="neo-card p-8 bg-er-danger/10 border-2 border-er-danger text-center space-y-3">
+            <AlertCircle className="w-8 h-8 mx-auto text-er-danger" />
+            <div className="font-display font-bold text-sm text-er-danger">Error Loading Report</div>
+            <p className="text-xs text-er-text-secondary font-mono">{error}</p>
+          </div>
+        )}
 
-          <div className="space-y-3 pt-2">
-            <h3 className="font-display font-bold text-sm text-er-text">Finding Breakdown</h3>
-            <div className="p-4 bg-er-surface-alt border-2 border-er-border rounded-er-md space-y-2">
-              <div className="flex justify-between text-xs font-mono font-bold">
-                <span className="text-er-danger">SEC-01: Reentrancy in withdraw()</span>
-                <span>Line 14</span>
+        {/* Report Content */}
+        {!loading && !error && report && (
+          <div className="neo-card p-8 space-y-6 bg-er-surface">
+            <div className="flex justify-between items-center pb-4 border-b-2 border-er-border">
+              <div>
+                <div className="font-display font-bold text-lg text-er-text">Executive Summary</div>
+                <div className="text-xs font-mono text-er-text-secondary">
+                  Project: {report.project_name} | Scan ID: {report.analysis_id.slice(0, 8)}
+                </div>
               </div>
-              <p className="text-xs text-er-text-secondary">
-                External calls transfer control to untrusted receivers before deducting state balances.
-              </p>
+              <div className="text-right">
+                <span
+                  className={`text-[11px] font-mono font-bold uppercase px-2 py-0.5 rounded-er-sm border border-er-border ${
+                    report.critical_count > 0
+                      ? "bg-er-danger text-white"
+                      : report.high_count > 0
+                      ? "bg-er-warning text-er-text"
+                      : "bg-er-accent text-er-text"
+                  }`}
+                >
+                  {report.critical_count > 0 ? "Risk: Critical" : report.high_count > 0 ? "Risk: High" : "Risk: Low"}
+                </span>
+              </div>
+            </div>
+
+            {/* Findings Count Summary Grid */}
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+              <div className="p-3 bg-er-surface-alt border border-er-border rounded-er-sm text-center">
+                <div className="text-lg font-mono font-black text-er-danger">{report.critical_count}</div>
+                <div className="text-[10px] font-mono uppercase text-er-text-secondary">Critical</div>
+              </div>
+              <div className="p-3 bg-er-surface-alt border border-er-border rounded-er-sm text-center">
+                <div className="text-lg font-mono font-black text-amber-500">{report.high_count}</div>
+                <div className="text-[10px] font-mono uppercase text-er-text-secondary">High</div>
+              </div>
+              <div className="p-3 bg-er-surface-alt border border-er-border rounded-er-sm text-center">
+                <div className="text-lg font-mono font-black text-yellow-600">{report.medium_count}</div>
+                <div className="text-[10px] font-mono uppercase text-er-text-secondary">Medium</div>
+              </div>
+              <div className="p-3 bg-er-surface-alt border border-er-border rounded-er-sm text-center">
+                <div className="text-lg font-mono font-black text-blue-500">{report.low_count}</div>
+                <div className="text-[10px] font-mono uppercase text-er-text-secondary">Low</div>
+              </div>
+              <div className="p-3 bg-er-surface-alt border border-er-border rounded-er-sm text-center">
+                <div className="text-lg font-mono font-black text-er-text">{report.informational_count}</div>
+                <div className="text-[10px] font-mono uppercase text-er-text-secondary">Info</div>
+              </div>
+            </div>
+
+            <p className="text-xs sm:text-sm text-er-text-secondary leading-relaxed font-medium">
+              The contract <span className="font-mono font-bold text-er-text">{report.contract_name}</span> (compiler version {report.compiler_version})
+              underwent automated structural analysis and vulnerability pattern matching. Total identified findings: {report.total_findings}.
+            </p>
+
+            {/* Finding Breakdown */}
+            <div className="space-y-4 pt-2">
+              <h3 className="font-display font-bold text-sm text-er-text">Detailed Finding Breakdown</h3>
+              {report.findings.length === 0 ? (
+                <div className="p-4 bg-er-surface-alt border border-er-border rounded-er-md flex items-center gap-3">
+                  <ShieldCheck className="w-5 h-5 text-er-accent" />
+                  <span className="text-xs text-er-text font-mono font-medium">No security vulnerabilities detected.</span>
+                </div>
+              ) : (
+                report.findings.map((finding, idx) => (
+                  <div key={finding.id || idx} className="p-4 bg-er-surface-alt border-2 border-er-border rounded-er-md space-y-2">
+                    <div className="flex justify-between items-center text-xs font-mono font-bold">
+                      <div className="flex items-center gap-2">
+                        {finding.severity === "critical" || finding.severity === "high" ? (
+                          <ShieldAlert className="w-4 h-4 text-er-danger" />
+                        ) : (
+                          <AlertCircle className="w-4 h-4 text-er-warning" />
+                        )}
+                        <span className={finding.severity === "critical" ? "text-er-danger" : "text-er-text"}>
+                          {finding.title}
+                        </span>
+                      </div>
+                      <span className="text-er-text-secondary">
+                        {finding.file_path}:{finding.line_number || "Global"}
+                      </span>
+                    </div>
+
+                    <p className="text-xs text-er-text-secondary leading-relaxed">
+                      {finding.description}
+                    </p>
+
+                    {finding.remediation_guidance && (
+                      <div className="text-[11px] p-2 bg-er-surface border border-er-border rounded-er-sm text-er-text font-mono">
+                        <span className="font-bold">Remediation: </span>{finding.remediation_guidance}
+                      </div>
+                    )}
+                  </div>
+                ))
+              )}
             </div>
           </div>
-        </div>
+        )}
       </div>
     </AppShell>
   );

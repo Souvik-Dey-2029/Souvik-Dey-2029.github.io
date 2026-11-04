@@ -167,3 +167,4 @@ Non-relational artifacts are stored in Supabase Storage buckets:
 - **`contract-sources`**: Original uploaded `.sol` files and multi-file zip bundles.
 - **`foundry-traces`**: Raw execution logs and call traces exceeding 1MB.
 - **`audit-reports`**: Exported PDF, HTML, and Markdown report artifacts.
+

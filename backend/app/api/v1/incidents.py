@@ -38,6 +38,7 @@ def _to_incident_response(inc: ExploitIncident) -> IncidentResponse:
 
 @router.get("", response_model=List[IncidentResponse])
 async def list_incidents(
+    search: Optional[str] = Query(None),
     category: Optional[str] = Query(None),
     db: AsyncSession = Depends(get_db),
     current_user: AuthenticatedUser = Depends(get_current_user)
@@ -49,6 +50,12 @@ async def list_incidents(
     query = select(ExploitIncident)
     if category:
         query = query.where(ExploitIncident.vulnerability_category.ilike(f"%{category}%"))
+    if search:
+        query = query.where(
+            ExploitIncident.name.ilike(f"%{search}%") |
+            ExploitIncident.root_cause.ilike(f"%{search}%") |
+            ExploitIncident.affected_protocols.ilike(f"%{search}%")
+        )
     query = query.order_by(ExploitIncident.created_at.desc())
     result = await db.execute(query)
     incidents = result.scalars().all()

@@ -1,5 +1,5 @@
 import os
-from typing import List, Optional
+from typing import List, Optional, Any
 from pydantic_settings import BaseSettings
 
 class Settings(BaseSettings):
@@ -41,6 +41,10 @@ class Settings(BaseSettings):
     def cors_origins_list(self) -> List[str]:
         # Split comma-separated CORS origins into a Python list
         return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
+
+    def model_post_init(self, __context: Any) -> None:
+        if self.is_production and self.DEV_AUTH_BYPASS:
+            raise ValueError("DEV_AUTH_BYPASS cannot be True in production environments.")
 
     @property
     def is_production(self) -> bool:
