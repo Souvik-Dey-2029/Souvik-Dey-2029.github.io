@@ -98,3 +98,65 @@ async def get_analysis_report(
         ]
     )
 
+
+@router.get("/{analysis_id}/markdown")
+async def download_markdown_report(
+    analysis_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: AuthenticatedUser = Depends(get_current_user)
+):
+    """
+    Returns a downloadable, audit-grade Markdown report for offline archival.
+    """
+    report_data = await get_analysis_report(analysis_id, db, current_user)
+    
+    md_lines = [
+        f"# ExploitReplay Security Audit Report",
+        f"",
+        f"- **Project:** {report_data.project_name}",
+        f"- **Contract:** {report_data.contract_name} (solc {report_data.compiler_version})",
+        f"- **Analysis ID:** {report_data.analysis_id}",
+        f"- **Status:** {report_data.status.upper()}",
+        f"- **Completed At:** {report_data.completed_at.isoformat() if report_data.completed_at else 'In Progress'}",
+        f"",
+        f"## Executive Summary",
+        f"",
+        f"- Total Findings: {report_data.total_findings}",
+        f"- Critical: {report_data.critical_count}",
+        f"- High: {report_data.high_count}",
+        f"- Medium: {report_data.medium_count}",
+        f"- Low: {report_data.low_count}",
+        f"- Informational: {report_data.informational_count}",
+        f"",
+        f"## Vulnerability Findings",
+        f""
+    ]
+
+    for idx, f in enumerate(report_data.findings, start=1):
+        md_lines.extend([
+            f"### {idx}. [{f.severity.upper()}] {f.title}",
+            f"",
+            f"- **Type:** {f.vulnerability_type}",
+            f"- **Location:** {f.file_path}:{f.line_number or 'Global'}",
+            f"- **Verification:** {f.verification_status}",
+            f"- **Historical Reference:** {f.historical_reference or 'None'}",
+            f"",
+            f"**Description:**",
+            f"{f.description}",
+            f"",
+            f"**Attack Preconditions:**",
+            f"{f.attack_preconditions or 'None specified'}",
+            f"",
+            f"**Remediation Guidance:**",
+            f"{f.remediation_guidance or 'Standard defensive patterns apply'}",
+            f"",
+            f"---",
+            f""
+        ])
+
+    from fastapi.responses import PlainTextResponse
+    return PlainTextResponse(
+        content="\n".join(md_lines),
+        media_type="text/markdown",
+        headers={"Content-Disposition": f"attachment; filename=ExploitReplay_Audit_{report_data.contract_name}.md"}
+    )
