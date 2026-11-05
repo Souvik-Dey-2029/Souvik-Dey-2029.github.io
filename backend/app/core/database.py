@@ -12,6 +12,8 @@ if db_url.startswith("postgres://"):
 elif db_url.startswith("postgresql://") and not db_url.startswith("postgresql+asyncpg://"):
     db_url = db_url.replace("postgresql://", "postgresql+asyncpg://", 1)
 
+from sqlalchemy.pool import NullPool
+
 # Configure engine arguments based on environment
 engine_kwargs = {
     "echo": False,
@@ -21,12 +23,17 @@ engine_kwargs = {
 if "sqlite" in db_url:
     engine_kwargs["connect_args"] = {"check_same_thread": False}
 else:
-    # Serverless PostgreSQL connection pool tuning for Vercel functions:
-    # Small pool size with recycle to prevent connection exhaustion on Supabase
-    engine_kwargs["pool_size"] = 5
-    engine_kwargs["max_overflow"] = 10
-    engine_kwargs["pool_recycle"] = 300
-    engine_kwargs["pool_pre_ping"] = True
+    # Supabase PostgreSQL / PgBouncer Connection Pooler Configuration:
+    # 1. PgBouncer in transaction mode (port 6543) does not support prepared statements.
+    #    statement_cache_size=0 and prepared_statement_cache_size=0 prevent DuplicatePreparedStatementError.
+    # 2. SSL is required by Supabase.
+    # 3. Use NullPool to avoid pooled connections being tied to closed asyncio event loops.
+    engine_kwargs["connect_args"] = {
+        "statement_cache_size": 0,
+        "prepared_statement_cache_size": 0,
+        "ssl": "require",
+    }
+    engine_kwargs["poolclass"] = NullPool
 
 # Create the asynchronous database engine
 engine = create_async_engine(
@@ -57,7 +64,15 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
 
 async def init_db() -> None:
     """
-    Initializes database tables on application startup if they do not exist.
+    Ensures connectivity to the database on application startup.
+    In Supabase PostgreSQL, schema is managed via migrations (not create_all).
+    For SQLite local test fixtures, create_all is called as a fallback.
     """
-    async with engine.begin() as connection:
-        await connection.run_sync(Base.metadata.create_all)
+    if "sqlite" in db_url:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+    else:
+        # Verify connection to Supabase PostgreSQL without attempting to re-create tables
+        async with engine.connect() as connection:
+            from sqlalchemy import text
+            await connection.execute(text("SELECT 1"))

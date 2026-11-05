@@ -9,4 +9,3 @@ def configure_test_environment(monkeypatch):
     """
     monkeypatch.setattr(settings, "DEV_AUTH_BYPASS", True)
     monkeypatch.setattr(settings, "ENVIRONMENT", "development")
-

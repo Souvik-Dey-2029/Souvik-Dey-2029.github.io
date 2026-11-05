@@ -1,170 +1,187 @@
 # ExploitReplay — Database & Storage Architecture
 
-ExploitReplay uses an asynchronous persistence model with PostgreSQL (via Supabase) in production and SQLite (`aiosqlite`) during local development.
+ExploitReplay uses an asynchronous persistence model with **Supabase PostgreSQL 17** via `asyncpg` and SQLAlchemy 2.0.
 
 ---
 
-## 1. Entity-Relationship Model
+## 1. Database Configuration & Pooling
+
+- **Engine:** `postgresql+asyncpg`
+- **Pooler:** Supabase Connection Pooler (`aws-0-ap-south-1.pooler.supabase.com:6543/postgres`)
+- **Mode:** Transaction pooling with `NullPool` (ensures event-loop isolation in serverless and async FastAPI workloads)
+- **Prepared Statement Caching:** Disabled (`statement_cache_size=0`, `prepared_statement_cache_size=0`) as required by PgBouncer transaction mode
+- **SSL:** `ssl="require"`
+- **Schema Management:** Deployed Supabase SQL migrations (no destructive `create_all` in production)
+
+---
+
+## 2. Entity-Relationship Model
 
 ```mermaid
 erDiagram
-    PROFILES ||--o{ PROJECTS : owns
+    AUTH_USERS ||--o{ PROFILES : identity
+    AUTH_USERS ||--o{ PROJECTS : owns
+    AUTH_USERS ||--o{ CONTRACTS : uploads
+    AUTH_USERS ||--o{ ANALYSES : triggers
     PROJECTS ||--o{ CONTRACTS : contains
     PROJECTS ||--o{ ANALYSES : runs
     CONTRACTS ||--o{ ANALYSES : inspects
     ANALYSES ||--o{ FINDINGS : yields
-    ANALYSES ||--o{ REPLAYS : verifies
+    ANALYSES ||--o{ TEST_EXECUTIONS : verifies
     ANALYSES ||--o{ REPORTS : compiles
-    HISTORICAL_INCIDENTS ||--o{ FINDINGS : references
-
-    PROFILES {
-        uuid id PK
-        string email
-        string full_name
-        string role
-        timestamp last_active_at
-        timestamp created_at
-    }
+    FINDINGS ||--o{ TEST_EXECUTIONS : targets
+    EXPLOIT_INCIDENTS ||--o{ TEST_EXECUTIONS : informs
+    TEST_EXECUTIONS ||--o{ PATCH_VERIFICATIONS : evaluates
+    AUTH_USERS ||--o{ PAYMENT_TRANSACTIONS : pays
 
     PROJECTS {
         uuid id PK
         uuid user_id FK
-        string name
-        string description
-        timestamp created_at
-        timestamp updated_at
+        text name
+        text description
+        text repository_url
+        text default_branch
+        text language
+        timestamptz created_at
+        timestamptz updated_at
     }
 
     CONTRACTS {
         uuid id PK
         uuid project_id FK
-        string name
+        uuid user_id FK
+        text contract_name
+        text file_name
+        text storage_path
+        text solidity_version
+        text source_hash
+        bigint source_size
         text source_code
-        string compiler_version
-        string contract_address
-        int chain_id
-        timestamp created_at
+        timestamptz uploaded_at
+        timestamptz updated_at
     }
 
     ANALYSES {
         uuid id PK
         uuid project_id FK
         uuid contract_id FK
-        string status
+        uuid user_id FK
+        text status
+        text analysis_type
         text summary
-        int findings_count
-        timestamp created_at
+        text error_message
+        timestamptz started_at
+        timestamptz completed_at
+        timestamptz created_at
     }
 
     FINDINGS {
         uuid id PK
         uuid analysis_id FK
-        string title
-        string severity
-        string swc_id
-        string cwe_id
-        int line_number
-        text code_snippet
-        text remediation
-        json metadata
+        uuid contract_id FK
+        uuid user_id FK
+        text title
+        text vulnerability_type
+        text severity
+        text description
+        text source_location
+        int line_start
+        int line_end
+        text evidence
+        text recommendation
+        float confidence
+        timestamptz created_at
     }
 
-    REPLAYS {
+    EXPLOIT_INCIDENTS {
+        uuid id PK
+        text incident_id UK
+        text name
+        text protocol
+        text vulnerability_type
+        text attack_description
+        text root_cause
+        text affected_contract
+        text transaction_hash
+        text impact_summary
+        text loss_amount_usd
+        text exploit_preconditions
+        text vulnerable_code_snippet
+        text fixed_code_snippet
+        text mitigation
+        text test_harness_template
+        text reference_urls
+        text harness_status
+        timestamptz created_at
+    }
+
+    TEST_EXECUTIONS {
         uuid id PK
         uuid analysis_id FK
-        string status
-        string execution_mode
-        int fork_block
-        int gas_consumed
-        json execution_trace
-        json state_diff
-        text diagnostics
-        timestamp created_at
+        uuid finding_id FK
+        uuid incident_id FK
+        uuid user_id FK
+        text execution_status
+        text execution_environment
+        text execution_trace
+        bigint gas_used
+        text error_message
+        timestamptz started_at
+        timestamptz completed_at
+        timestamptz created_at
+    }
+
+    PATCH_VERIFICATIONS {
+        uuid id PK
+        uuid test_execution_id FK
+        uuid finding_id FK
+        uuid user_id FK
+        uuid original_contract_id FK
+        uuid patched_contract_id FK
+        text verification_status
+        bool exploit_prevented
+        bool legitimate_behavior_preserved
+        text verification_evidence
+        text error_message
+        timestamptz created_at
     }
 
     REPORTS {
         uuid id PK
+        uuid user_id FK
+        uuid project_id FK
         uuid analysis_id FK
-        string format
-        string content_url
-        timestamp created_at
+        text report_type
+        jsonb report_data
+        text storage_path
+        timestamptz created_at
     }
 
-    HISTORICAL_INCIDENTS {
-        string id PK
-        string name
-        string category
-        decimal amount_stolen_usd
-        text attack_vector
-        json metadata
+    PAYMENT_TRANSACTIONS {
+        uuid id PK
+        uuid user_id FK
+        text paypal_order_id UK
+        text paypal_capture_id
+        text amount
+        text currency
+        text status
+        text entitlement_type
+        int credits_granted
+        text raw_payload
+        timestamptz created_at
+        timestamptz updated_at
     }
 ```
 
 ---
 
-## 2. Table Specifications & Schemas
+## 3. Row-Level Security (RLS) Policy Architecture
 
-### 2.1 `profiles`
-Tracks user account metadata and inactivity session timestamps.
-- `id` (UUID, PK): References Supabase `auth.users.id`.
-- `email` (TEXT, NOT NULL): User email.
-- `role` (TEXT, DEFAULT 'auditor'): Access role (`auditor`, `admin`, `team_lead`).
-- `last_active_at` (TIMESTAMPTZ): Used by frontend/backend to enforce 14-day inactivity invalidation.
+All application tables enforce PostgreSQL Row-Level Security policies tied to `auth.users(id)`:
 
-### 2.2 `projects`
-Organizational workspaces for security assessments.
-- `id` (UUID, PK): Auto-generated UUID.
-- `user_id` (UUID, FK): Owner of the project.
-- `name` (VARCHAR(255), NOT NULL): Project display name.
-- `description` (TEXT): Audit scope and notes.
-
-### 2.3 `contracts`
-Source files and compilation artifacts under assessment.
-- `id` (UUID, PK): Contract ID.
-- `project_id` (UUID, FK): Project workspace relationship.
-- `name` (VARCHAR(255), NOT NULL): File or contract name (e.g., `LendingVault.sol`).
-- `source_code` (TEXT, NOT NULL): Solidity source content.
-- `compiler_version` (VARCHAR(50)): Target solc version.
-
-### 2.4 `analyses`
-Execution sessions of static analysis and exploit matching.
-- `id` (UUID, PK): Analysis run ID.
-- `contract_id` (UUID, FK): Evaluated contract.
-- `status` (VARCHAR(50)): `PENDING`, `RUNNING`, `COMPLETED`, `FAILED`.
-- `findings_count` (INTEGER): Summary count of detected vulnerabilities.
-
-### 2.5 `findings`
-Individual detected vulnerabilities or security warnings.
-- `severity` (VARCHAR(20)): `CRITICAL`, `HIGH`, `MEDIUM`, `LOW`, `INFORMATIONAL`.
-- `swc_id` (VARCHAR(50)): Smart Contract Weakness Classification identifier.
-- `cwe_id` (VARCHAR(50)): Common Weakness Enumeration identifier.
-- `line_number` (INTEGER): Location in source code.
-
-### 2.6 `replays`
-Foundry EVM execution results and transaction traces.
-- `status` (VARCHAR(50)): `REPRODUCED`, `UNVERIFIED`, `FAILED`, `INCONCLUSIVE`.
-- `execution_mode` (VARCHAR(50)): `SANDBOX_FORK`, `REMOTE_WORKER`, `STRUCTURAL_SIMULATION`.
-- `execution_trace` (JSONB): Call tree, opcodes, memory/storage diffs.
-
----
-
-## 3. Migrations & Versioning
-
-Database migrations reside in `database/migrations/`:
-
-1. **`001_initial_schema.sql`**:
-   - Creates extensions (`uuid-ossp`).
-   - Declares `projects`, `contracts`, `analyses`, `findings`, `replays`, and `reports` tables with indexes on foreign keys.
-2. **`002_user_profiles.sql`**:
-   - Declares `profiles` table.
-   - Configures PostgreSQL row-level triggers to auto-create profile rows when a new user signs up via Supabase Auth.
-
----
-
-## 4. Object Storage (Supabase S3)
-
-Non-relational artifacts are stored in Supabase Storage buckets:
-- **`contract-sources`**: Original uploaded `.sol` files and multi-file zip bundles.
-- **`foundry-traces`**: Raw execution logs and call traces exceeding 1MB.
-- **`audit-reports`**: Exported PDF, HTML, and Markdown report artifacts.
-
+- **SELECT / UPDATE / DELETE:** `WHERE user_id = auth.uid()`
+- **INSERT:** `WITH CHECK (user_id = auth.uid())`
+- **Exploit Incidents:** Public read-only access for all authenticated users; administrative mutations restricted.
+- **Storage Buckets:**
+  - `contracts`: Private bucket (`authenticated` read/write access scoped to `${user_id}/*`).
+  - `reports`: Private bucket (`authenticated` read/write access scoped to `${user_id}/*`).

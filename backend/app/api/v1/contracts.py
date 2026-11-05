@@ -59,16 +59,23 @@ async def upload_contract(
     except UnicodeDecodeError:
         source_code = content_bytes.decode("latin-1", errors="replace")
 
-    # 4. Save to storage (Supabase or local fallback)
-    storage_path = await storage_service.save_contract_file(project_id, filename, content_bytes, user_id=current_user.user_id)
+    # 4. Save to private storage (Supabase private bucket contracts or local fallback)
+    storage_path = await storage_service.save_contract_file(
+        project_id, filename, content_bytes, user_id=current_user.user_id
+    )
 
-    # 5. Create database record
+    clean_contract_name = filename.replace(".sol", "")
+
+    # 5. Create database record in PostgreSQL
     new_contract = Contract(
         project_id=project_id,
-        name=filename,
+        user_id=current_user.user_id,
+        contract_name=clean_contract_name,
+        file_name=filename,
         storage_path=storage_path,
-        compiler_version=compiler_version,
-        source_code=source_code
+        solidity_version=compiler_version,
+        source_code=source_code,
+        source_size=len(content_bytes)
     )
     db.add(new_contract)
     await db.commit()
@@ -77,11 +84,11 @@ async def upload_contract(
     return ContractResponse(
         id=new_contract.id,
         project_id=new_contract.project_id,
-        name=new_contract.name,
+        name=new_contract.file_name,
         storage_path=new_contract.storage_path,
-        compiler_version=new_contract.compiler_version,
+        compiler_version=new_contract.solidity_version,
         source_code=new_contract.source_code,
-        created_at=new_contract.created_at
+        created_at=new_contract.uploaded_at
     )
 
 @router.get("/{contract_id}", response_model=ContractResponse)
@@ -91,7 +98,7 @@ async def get_contract(
     current_user: AuthenticatedUser = Depends(get_current_user)
 ):
     """
-    Retrieves contract details and source code after verifying project authorization.
+    Retrieves contract details, verifying ownership through its associated project.
     """
     query = (
         select(Contract)
@@ -113,25 +120,28 @@ async def get_contract(
     return ContractResponse(
         id=contract.id,
         project_id=contract.project_id,
-        name=contract.name,
+        name=contract.file_name,
         storage_path=contract.storage_path,
-        compiler_version=contract.compiler_version,
+        compiler_version=contract.solidity_version,
         source_code=contract.source_code,
-        created_at=contract.created_at
+        created_at=contract.uploaded_at
     )
 
-@router.get("/project/{project_id}", response_model=List[ContractResponse])
-async def list_project_contracts(
+@router.get("", response_model=List[ContractResponse])
+async def list_contracts_for_project(
     project_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: AuthenticatedUser = Depends(get_current_user)
 ):
     """
-    Lists all contracts for a given project.
+    Lists all contracts for a specific project verified by user ownership.
     """
-    # Verify project ownership
+    # Verify project belongs to current user
     p_check = await db.execute(
-        select(Project).where(Project.id == project_id, Project.user_id == current_user.user_id)
+        select(Project).where(
+            Project.id == project_id,
+            Project.user_id == current_user.user_id
+        )
     )
     if not p_check.scalar_one_or_none():
         raise HTTPException(
@@ -139,7 +149,7 @@ async def list_project_contracts(
             detail="Project not found or access denied."
         )
 
-    query = select(Contract).where(Contract.project_id == project_id).order_by(Contract.created_at.desc())
+    query = select(Contract).where(Contract.project_id == project_id).order_by(Contract.uploaded_at.desc())
     result = await db.execute(query)
     contracts = result.scalars().all()
 
@@ -147,12 +157,11 @@ async def list_project_contracts(
         ContractResponse(
             id=c.id,
             project_id=c.project_id,
-            name=c.name,
+            name=c.file_name,
             storage_path=c.storage_path,
-            compiler_version=c.compiler_version,
+            compiler_version=c.solidity_version,
             source_code=c.source_code,
-            created_at=c.created_at
+            created_at=c.uploaded_at
         )
         for c in contracts
     ]
-

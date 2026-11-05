@@ -37,7 +37,7 @@ async def test_valid_jwt_authenticates_successfully():
     Verifies that a valid signed JWT is accepted and grants access to protected routes.
     """
     await init_db()
-    token = create_test_token("user-uuid-100", "alice@example.com")
+    token = create_test_token("00000000-0000-0000-0000-000000000001", "alice@example.com")
     headers = {"Authorization": f"Bearer {token}"}
 
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
@@ -52,7 +52,7 @@ async def test_expired_jwt_rejected_with_401():
     """
     await init_db()
     # Expired 100 seconds ago
-    expired_token = create_test_token("user-uuid-100", expires_in=-100)
+    expired_token = create_test_token("00000000-0000-0000-0000-000000000001", expires_in=-100)
     headers = {"Authorization": f"Bearer {expired_token}"}
 
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
@@ -66,7 +66,7 @@ async def test_invalid_signature_jwt_rejected_with_401():
     Verifies that a JWT signed with the wrong key is rejected with status 401.
     """
     await init_db()
-    invalid_token = create_test_token("user-uuid-100", secret="wrong-secret-key-1234567890123456")
+    invalid_token = create_test_token("00000000-0000-0000-0000-000000000001", secret="wrong-secret-key-1234567890123456")
     headers = {"Authorization": f"Bearer {invalid_token}"}
 
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
@@ -121,8 +121,13 @@ async def test_resource_ownership_enforcement():
     Verifies that User B cannot access or modify projects owned by User A.
     """
     await init_db()
-    user_a_token = create_test_token("user-A-uuid", "user_a@example.com")
-    user_b_token = create_test_token("user-B-uuid", "user_b@example.com")
+    from app.core.database import engine
+    from sqlalchemy import text
+    async with engine.begin() as conn:
+        for uid, email in [("11111111-1111-4111-a111-111111111111", "user_a@example.com"), ("22222222-2222-4222-a222-222222222222", "user_b@example.com")]:
+            await conn.execute(text(f"INSERT INTO auth.users (id, aud, role, email) VALUES ('{uid}'::uuid, 'authenticated', 'authenticated', '{email}') ON CONFLICT (id) DO NOTHING;"))
+    user_a_token = create_test_token("11111111-1111-4111-a111-111111111111", "user_a@example.com")
+    user_b_token = create_test_token("22222222-2222-4222-a222-222222222222", "user_b@example.com")
 
     headers_a = {"Authorization": f"Bearer {user_a_token}"}
     headers_b = {"Authorization": f"Bearer {user_b_token}"}

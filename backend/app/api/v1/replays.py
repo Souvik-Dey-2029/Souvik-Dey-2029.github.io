@@ -31,7 +31,7 @@ async def execute_replay(
     """
     # 1. Fetch Finding and Contract source
     query = (
-        select(Finding, Contract.source_code, Contract.name)
+        select(Finding, Contract.source_code, Contract.file_name)
         .join(Analysis, Analysis.id == Finding.analysis_id)
         .join(Project, Project.id == Analysis.project_id)
         .join(Contract, Contract.id == Analysis.contract_id)
@@ -61,7 +61,9 @@ async def execute_replay(
 
     # 3. Record TestExecution in database
     execution = TestExecution(
+        analysis_id=finding.analysis_id,
         finding_id=finding.id,
+        user_id=current_user.user_id,
         incident_id=req.incident_id,
         test_framework="foundry",
         status=run_res["status"],
@@ -190,7 +192,9 @@ async def verify_patch(
     # 3. Create records
     patch_run = verification_res["patched_run"]
     execution = TestExecution(
+        analysis_id=finding.analysis_id,
         finding_id=finding.id,
+        user_id=current_user.user_id,
         incident_id=req.incident_id,
         test_framework="foundry",
         status=patch_run.get("status", "completed"),
@@ -208,6 +212,8 @@ async def verify_patch(
 
     patch_rec = PatchVerification(
         test_execution_id=execution.id,
+        finding_id=finding.id,
+        user_id=current_user.user_id,
         vulnerable_contract_id=vuln_contract.id,
         patched_contract_id=None,
         exploit_blocked=verification_res["exploit_blocked"],

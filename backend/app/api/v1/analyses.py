@@ -56,6 +56,7 @@ async def create_analysis(
     new_analysis = Analysis(
         project_id=analysis_in.project_id,
         contract_id=analysis_in.contract_id,
+        user_id=current_user.user_id,
         status="pending",
         analysis_type=analysis_in.analysis_type
     )
@@ -70,9 +71,6 @@ async def create_analysis(
         progress=0,
         current_stage="Queued for analysis"
     )
-    db.add(new_job)
-    await db.commit()
-    await db.refresh(new_job)
 
     # 5. Enqueue background analysis worker
     background_tasks.add_task(analysis_engine.execute_analysis_job, new_analysis.id)
@@ -122,10 +120,8 @@ async def get_analysis_status(
             detail="Analysis not found or access denied."
         )
 
-    # Fetch job info
-    job_query = select(AnalysisJob).where(AnalysisJob.analysis_id == analysis_id)
-    job_res = await db.execute(job_query)
-    job = job_res.scalar_one_or_none()
+    # Job info from analysis entity
+    job = analysis.job
 
     # Count findings
     f_count = (await db.execute(select(func.count(Finding.id)).where(Finding.analysis_id == analysis_id))).scalar_one_or_none() or 0
@@ -163,8 +159,7 @@ async def list_analyses(
 
     response: List[AnalysisResponse] = []
     for a in analyses:
-        job_res = await db.execute(select(AnalysisJob).where(AnalysisJob.analysis_id == a.id))
-        job = job_res.scalar_one_or_none()
+        job = a.job
         job_schema = JobStatusResponse(
             id=job.id,
             status=job.status,

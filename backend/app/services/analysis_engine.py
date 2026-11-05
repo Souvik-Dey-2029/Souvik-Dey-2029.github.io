@@ -31,24 +31,6 @@ class SecurityAnalysisEngine:
             if not analysis:
                 return
 
-            # Fetch or create AnalysisJob
-            job_query = select(AnalysisJob).where(AnalysisJob.analysis_id == analysis_id)
-            job_result = await session.execute(job_query)
-            job = job_result.scalar_one_or_none()
-
-            if not job:
-                job = AnalysisJob(
-                    analysis_id=analysis_id,
-                    status="processing",
-                    progress=15,
-                    current_stage="Solidity structural scoping & function analysis"
-                )
-                session.add(job)
-            else:
-                job.status = "processing"
-                job.progress = 15
-                job.current_stage = "Solidity structural scoping & function analysis"
-
             analysis.status = "running"
             analysis.started_at = get_utc_now()
             await session.commit()
@@ -60,28 +42,19 @@ class SecurityAnalysisEngine:
             source = contract.source_code if contract and contract.source_code else ""
             file_name = contract.name if contract else "Contract.sol"
 
-            # Stage 1: Structural Scoping & Parsing
-            job.progress = 40
-            job.current_stage = "Function context evaluation & Checks-Effects-Interactions inspection"
-            await session.commit()
+# Stage 1: Structural Scoping & Parsing
 
             # Stage 2: Code Intelligence Analysis
             findings_to_insert = self._analyze_solidity_source(source, file_name, analysis_id)
 
-            # Stage 3: Exploit Corpus Correlation
-            job.progress = 80
-            job.current_stage = "Correlating findings with historical exploit intelligence corpus"
-            await session.commit()
+# Stage 3: Exploit Corpus Correlation
 
             for f in findings_to_insert:
+                f.contract_id = analysis.contract_id
+                f.user_id = analysis.user_id
                 session.add(f)
 
             # Stage 4: Mark Complete and Record Analysis Outcome Summary
-            job.progress = 100
-            job.status = "completed"
-            job.current_stage = "Analysis finished"
-            job.completed_at = get_utc_now()
-
             analysis.status = "completed"
             analysis.completed_at = get_utc_now()
             if not findings_to_insert:
