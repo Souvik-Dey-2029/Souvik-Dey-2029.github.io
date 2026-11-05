@@ -29,20 +29,22 @@ export default function InvestigationDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"incidents" | "code" | "patch">("incidents");
 
-  useEffect(() => {
-    async function load() {
-      if (!findingId) return;
-      try {
-        setLoading(true);
-        const res = await getInvestigation(findingId);
-        setData(res);
-      } catch (err: any) {
-        setError(err.message || "Failed to load investigation data");
-      } finally {
-        setLoading(false);
-      }
+  const loadData = async () => {
+    if (!findingId) return;
+    try {
+      setLoading(true);
+      setError(null);
+      const res = await getInvestigation(findingId);
+      setData(res);
+    } catch (err: any) {
+      setError(err.message || "Failed to load investigation data");
+    } finally {
+      setLoading(false);
     }
-    load();
+  };
+
+  useEffect(() => {
+    loadData();
   }, [findingId]);
 
   return (
@@ -119,8 +121,25 @@ export default function InvestigationDetailPage() {
         )}
 
         {error && (
-          <div className="neo-card p-6 bg-er-danger/10 border-2 border-er-danger text-center font-mono text-xs text-er-danger">
-            {error}
+          <div className="neo-card p-6 bg-er-danger/10 border-2 border-er-danger text-center font-mono text-xs text-er-danger space-y-3">
+            <div className="font-bold">{error}</div>
+            <div className="text-[11px] text-er-text-secondary">
+              Finding &quot;{findingId}&quot; could not be retrieved from the server.
+            </div>
+            <div className="flex items-center justify-center gap-3 pt-2">
+              <button
+                onClick={loadData}
+                className="neo-btn bg-er-accent text-er-text font-bold text-xs px-3 py-1.5 shadow-er-sm"
+              >
+                Retry Request
+              </button>
+              <Link
+                href="/findings"
+                className="neo-btn bg-er-surface text-er-text font-bold text-xs px-3 py-1.5 border border-er-border shadow-er-sm"
+              >
+                View Findings List
+              </Link>
+            </div>
           </div>
         )}
 

@@ -9,7 +9,7 @@ class Settings(BaseSettings):
     """
     FASTAPI_PORT: int = 8000
     ENVIRONMENT: str = "development"
-    CORS_ORIGINS: str = "http://localhost:3000,http://127.0.0.1:3000"
+    CORS_ORIGINS: str = "http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001"
     
     # Supabase credentials
     SUPABASE_URL: str = ""
@@ -51,7 +51,7 @@ class Settings(BaseSettings):
         return self.ENVIRONMENT.lower() in ("production", "prod") or bool(os.getenv("VERCEL"))
 
     model_config = {
-        "env_file": ".env",
+        "env_file": (".env", "backend/.env", "../.env"),
         "extra": "ignore"
     }
 
