@@ -79,6 +79,15 @@ export default function FindingsPage() {
                 <TableRowSkeleton />
                 <TableRowSkeleton />
               </>
+            ) : filtered.length === 0 ? (
+              <div className="p-8 text-center space-y-2">
+                <div className="font-display font-bold text-sm text-er-text">
+                  No supported vulnerabilities detected by the current analysis.
+                </div>
+                <p className="text-xs font-mono text-er-text-secondary max-w-md mx-auto">
+                  Note: This does not prove the contract is secure or free of vulnerabilities outside the supported rule set.
+                </p>
+              </div>
             ) : (
               filtered.map((f) => (
                 <div
@@ -98,7 +107,7 @@ export default function FindingsPage() {
                   </div>
 
                   <Link
-                    href="/workspace"
+                    href={`/investigations/${f.id}`}
                     className="neo-btn bg-er-surface border-2 border-er-border text-xs font-bold px-3 py-1.5 flex items-center gap-1.5 shadow-er-sm hover:bg-er-accent transition-colors"
                   >
                     <span>Investigate</span>

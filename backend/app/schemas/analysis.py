@@ -29,6 +29,7 @@ class AnalysisResponse(BaseModel):
     contract_id: str
     status: str
     analysis_type: str
+    summary: Optional[str] = None
     error_message: Optional[str] = None
     started_at: Optional[datetime] = None
     completed_at: Optional[datetime] = None
@@ -46,4 +47,5 @@ class AnalysisStatusResponse(BaseModel):
     progress: int
     current_stage: str
     findings_count: int = 0
+    summary: Optional[str] = None
     error_message: Optional[str] = None

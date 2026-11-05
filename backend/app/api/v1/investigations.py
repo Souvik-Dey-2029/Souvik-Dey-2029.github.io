@@ -10,10 +10,11 @@ from app.schemas.finding import (
     FindingResponse,
     AffectedCode,
     HistoricalEvidenceItem,
+    PreconditionEvaluationItem,
     TestExecutionInfo,
     RemediationPlan
 )
-from app.services.retrieval_engine import hybrid_retrieval_engine
+from app.services.retrieval_engine import historical_correlation_engine
 from app.services.ai_investigation import ai_investigation_engine
 from app.services.exploit_corpus import seed_incident_corpus
 
@@ -27,7 +28,7 @@ async def get_investigation(
 ):
     """
     Returns structured, evidence-based investigation data connecting
-    code intelligence, dynamic historical incident matches, and EVM replay status.
+    code intelligence, verified historical exploit matches, and EVM replay status.
     """
     # Ensure seed incident corpus is available in DB
     await seed_incident_corpus(db)
@@ -72,13 +73,17 @@ async def get_investigation(
     exec_res = await db.execute(exec_query)
     latest_exec = exec_res.scalars().first()
 
-    # Dynamic Hybrid Retrieval from Exploit Incidents Corpus
+    # Dynamic Historical Incident Correlation
     code_features = {
-        "has_external_call": ".call{" in (source_code or ""),
-        "cei_violation": "reentrancy" in f.vulnerability_type.lower(),
-        "has_selfdestruct": "selfdestruct(" in (source_code or "")
+        "has_external_call": ".call{" in (source_code or "") or ".call.value(" in (source_code or ""),
+        "cei_violation": "reentrancy" in f.vulnerability_type.lower() or "cei" in f.title.lower(),
+        "has_reentrancy_guard": "nonreentrant" in (source_code or "").lower(),
+        "has_selfdestruct": "selfdestruct(" in (source_code or "") or "suicide(" in (source_code or ""),
+        "has_unprotected_init": "initwallet" in (source_code or "").lower() or ("initialize(" in (source_code or "").lower() and "onlyowner" not in (source_code or "").lower()),
+        "is_unprotected": "unprotected" in f.title.lower() or "uncertain" in f.title.lower()
     }
-    retrieval_res = await hybrid_retrieval_engine.retrieve_matches(
+
+    retrieval_res = await historical_correlation_engine.retrieve_matches(
         session=db,
         query_text=f"{f.title} {f.vulnerability_type} {f.description}",
         vulnerability_category=f.vulnerability_type,
@@ -88,16 +93,34 @@ async def get_investigation(
 
     historical_items: List[HistoricalEvidenceItem] = []
     for match in retrieval_res.matches:
+        preconditions = [
+            PreconditionEvaluationItem(
+                description=p.description,
+                status=p.status,
+                evidence_type=p.evidence_type,
+                evidence=p.evidence
+            )
+            for p in match.precondition_evaluation
+        ]
+
         historical_items.append(
             HistoricalEvidenceItem(
+                incident_id=match.incident.incident_id,
                 incident_name=f"{match.incident.name} ({match.incident.incident_id})",
+                vulnerability_category=match.incident.vulnerability_category,
+                match_strength=match.match_strength,
                 similarity_score=match.relevance_score,
-                summary=f"{match.incident.root_cause} | Mechanisms: {', '.join(match.applicable_mechanisms) if match.applicable_mechanisms else match.explanation}",
-                mitigation=match.incident.mitigation
+                root_cause=match.incident.root_cause,
+                attack_mechanism=match.attack_mechanism,
+                why_it_matches=match.why_it_matches,
+                preconditions=preconditions,
+                summary=f"[{match.match_strength} MATCH] {match.why_it_matches} Root Cause: {match.incident.root_cause}",
+                mitigation=match.incident.mitigation,
+                evidence_urls=match.incident.evidence_urls or []
             )
         )
 
-    # Generate AI investigation synthesis
+    # Generate investigation synthesis
     ai_analysis = ai_investigation_engine.generate_investigation(
         finding=f,
         code_snippet=code_snippet,
@@ -146,6 +169,7 @@ async def get_investigation(
         affected_code=affected_code,
         explanation=f"{ai_analysis['explanation']} {ai_analysis['uncertainty_assessment']}",
         historical_evidence=historical_items,
+        has_relevant_incident=retrieval_res.has_relevant_matches,
         attack_preconditions=ai_analysis["attack_preconditions"],
         related_patterns=ai_analysis["related_patterns"],
         test_execution=test_info,
