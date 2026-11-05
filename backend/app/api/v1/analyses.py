@@ -83,6 +83,7 @@ async def create_analysis(
         contract_id=new_analysis.contract_id,
         status=new_analysis.status,
         analysis_type=new_analysis.analysis_type,
+        summary=new_analysis.summary,
         error_message=new_analysis.error_message,
         started_at=new_analysis.started_at,
         completed_at=new_analysis.completed_at,
@@ -135,6 +136,7 @@ async def get_analysis_status(
         progress=job.progress if job else (100 if analysis.status == "completed" else 0),
         current_stage=job.current_stage if job else ("Completed" if analysis.status == "completed" else "Pending"),
         findings_count=f_count,
+        summary=analysis.summary,
         error_message=analysis.error_message
     )
 
@@ -178,6 +180,7 @@ async def list_analyses(
                 contract_id=a.contract_id,
                 status=a.status,
                 analysis_type=a.analysis_type,
+                summary=a.summary,
                 error_message=a.error_message,
                 started_at=a.started_at,
                 completed_at=a.completed_at,

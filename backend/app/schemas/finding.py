@@ -31,14 +31,28 @@ class AffectedCode(BaseModel):
     end_line: int
     code_snippet: str
 
+class PreconditionEvaluationItem(BaseModel):
+    description: str
+    status: str  # 'verified', 'missing', 'unknown'
+    evidence_type: str = "DIRECT_SOURCE_EVIDENCE"  # 'DIRECT_SOURCE_EVIDENCE', 'HEURISTIC_INDICATION', 'UNKNOWN_CONDITION'
+    evidence: Optional[str] = None
+
 class HistoricalEvidenceItem(BaseModel):
     """
-    Historical exploit reference evidence.
+    Historical exploit reference evidence grounded in the curated corpus.
     """
+    incident_id: str
     incident_name: str
+    vulnerability_category: str
+    match_strength: str  # 'STRONG', 'WEAK', 'IRRELEVANT'
     similarity_score: float
+    root_cause: str
+    attack_mechanism: str
+    why_it_matches: str
+    preconditions: List[PreconditionEvaluationItem] = []
     summary: str
     mitigation: str
+    evidence_urls: List[str] = []
 
 class TestExecutionInfo(BaseModel):
     """
@@ -50,19 +64,20 @@ class TestExecutionInfo(BaseModel):
 
 class RemediationPlan(BaseModel):
     """
-    Remediation diff or actionable steps.
+    Remediation diff and mitigation strategy.
     """
     suggested_diff: Optional[str] = None
     summary: str
 
 class InvestigationResponse(BaseModel):
     """
-    Complete structured investigation data for a finding.
+    Complete audit investigation report.
     """
     finding: FindingResponse
     affected_code: Optional[AffectedCode] = None
     explanation: str
     historical_evidence: List[HistoricalEvidenceItem] = []
+    has_relevant_incident: bool = True
     attack_preconditions: List[str] = []
     related_patterns: List[str] = []
     test_execution: TestExecutionInfo

@@ -167,9 +167,16 @@ export default function ReportDetailPage() {
             <div className="space-y-4 pt-2">
               <h3 className="font-display font-bold text-sm text-er-text">Detailed Finding Breakdown</h3>
               {report.findings.length === 0 ? (
-                <div className="p-4 bg-er-surface-alt border border-er-border rounded-er-md flex items-center gap-3">
-                  <ShieldCheck className="w-5 h-5 text-er-accent" />
-                  <span className="text-xs text-er-text font-mono font-medium">No security vulnerabilities detected.</span>
+                <div className="p-4 bg-er-surface-alt border border-er-border rounded-er-md space-y-1">
+                  <div className="flex items-center gap-2">
+                    <ShieldCheck className="w-5 h-5 text-er-accent" />
+                    <span className="text-xs text-er-text font-mono font-bold">
+                      {report.summary || "No supported vulnerabilities detected by the current analysis."}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-er-text-secondary font-mono pl-7">
+                    Note: This does not prove the contract is secure or free of vulnerabilities outside the supported rule set.
+                  </p>
                 </div>
               ) : (
                 report.findings.map((finding, idx) => (

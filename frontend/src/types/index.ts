@@ -41,6 +41,7 @@ export interface Analysis {
   contract_id: string;
   status: AnalysisStatus;
   analysis_type: string;
+  summary?: string | null;
   error_message?: string | null;
   started_at?: string | null;
   completed_at?: string | null;
@@ -71,11 +72,26 @@ export interface AffectedCode {
   code_snippet: string;
 }
 
+export interface PreconditionEvaluationItem {
+  description: string;
+  status: "verified" | "missing" | "unknown";
+  evidence_type?: "DIRECT_SOURCE_EVIDENCE" | "HEURISTIC_INDICATION" | "UNKNOWN_CONDITION";
+  evidence?: string | null;
+}
+
 export interface HistoricalEvidenceItem {
+  incident_id?: string;
   incident_name: string;
+  vulnerability_category?: string;
+  match_strength?: "STRONG" | "WEAK" | "IRRELEVANT";
   similarity_score: number;
+  root_cause?: string;
+  attack_mechanism?: string;
+  why_it_matches?: string;
+  preconditions?: PreconditionEvaluationItem[];
   summary: string;
   mitigation: string;
+  evidence_urls?: string[];
 }
 
 export interface TestExecutionInfo {
@@ -94,6 +110,7 @@ export interface InvestigationData {
   affected_code?: AffectedCode | null;
   explanation: string;
   historical_evidence: HistoricalEvidenceItem[];
+  has_relevant_incident?: boolean;
   attack_preconditions: string[];
   related_patterns: string[];
   test_execution: TestExecutionInfo;
@@ -106,6 +123,7 @@ export interface ReportSummary {
   contract_name: string;
   compiler_version: string;
   status: string;
+  summary?: string | null;
   completed_at?: string | null;
   total_findings: number;
   critical_count: number;

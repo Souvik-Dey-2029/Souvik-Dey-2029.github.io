@@ -1,11 +1,11 @@
 import asyncio
 from datetime import datetime, timezone
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any, Optional, Set, Tuple
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.entities import Analysis, AnalysisJob, Finding, Contract
 from app.core.database import AsyncSessionLocal
-from app.services.solidity_ast import solidity_intelligence
+from app.services.solidity_ast import solidity_intelligence, FunctionNode, ContractStructure
 
 def get_utc_now() -> datetime:
     # Returns the current datetime in UTC timezone
@@ -13,12 +13,14 @@ def get_utc_now() -> datetime:
 
 class SecurityAnalysisEngine:
     """
-    Orchestrates static analysis, AST control-flow evaluation, and historical exploit correlation.
+    Orchestrates static analysis and rule-based vulnerability pattern inspection.
+    NOTE: This performs static heuristics analysis, not formal verification or dynamic EVM fuzzing.
+    Findings are potential static candidates requiring manual inspection or sandbox replay.
     """
 
     async def execute_analysis_job(self, analysis_id: str) -> None:
         """
-        Executes an asynchronous analysis workflow updating job stages and storing real AST findings.
+        Executes an asynchronous analysis workflow updating job stages and storing static findings.
         """
         async with AsyncSessionLocal() as session:
             # 1. Fetch Analysis and Contract records
@@ -39,13 +41,13 @@ class SecurityAnalysisEngine:
                     analysis_id=analysis_id,
                     status="processing",
                     progress=15,
-                    current_stage="Solidity AST parsing & structural extraction"
+                    current_stage="Solidity structural scoping & function analysis"
                 )
                 session.add(job)
             else:
                 job.status = "processing"
                 job.progress = 15
-                job.current_stage = "Solidity AST parsing & structural extraction"
+                job.current_stage = "Solidity structural scoping & function analysis"
 
             analysis.status = "running"
             analysis.started_at = get_utc_now()
@@ -58,9 +60,9 @@ class SecurityAnalysisEngine:
             source = contract.source_code if contract and contract.source_code else ""
             file_name = contract.name if contract else "Contract.sol"
 
-            # Stage 1: Structural AST Parsing
+            # Stage 1: Structural Scoping & Parsing
             job.progress = 40
-            job.current_stage = "Control-flow graph generation & Checks-Effects-Interactions evaluation"
+            job.current_stage = "Function context evaluation & Checks-Effects-Interactions inspection"
             await session.commit()
 
             # Stage 2: Code Intelligence Analysis
@@ -74,7 +76,7 @@ class SecurityAnalysisEngine:
             for f in findings_to_insert:
                 session.add(f)
 
-            # Stage 4: Mark Complete
+            # Stage 4: Mark Complete and Record Analysis Outcome Summary
             job.progress = 100
             job.status = "completed"
             job.current_stage = "Analysis finished"
@@ -82,146 +84,212 @@ class SecurityAnalysisEngine:
 
             analysis.status = "completed"
             analysis.completed_at = get_utc_now()
+            if not findings_to_insert:
+                analysis.summary = (
+                    "No supported vulnerabilities detected by the current analysis. "
+                    "Note: This does not prove the contract is secure or free of vulnerabilities outside the supported rule set."
+                )
+            else:
+                analysis.summary = f"Detected {len(findings_to_insert)} potential vulnerability finding(s)."
             await session.commit()
 
     def _analyze_solidity_source(self, source: str, file_name: str, analysis_id: str) -> List[Finding]:
         """
-        Uses SolidityCodeIntelligence AST parser to analyze source code for concrete vulnerabilities.
-        Never declares static flags as 'verified' without empirical sandbox replay.
+        Analyzes Solidity source code using structural scoping and context-aware pattern inspection.
+        Focuses on Reentrancy and Access-Control weaknesses.
+        Does NOT generate findings when evidence is insufficient or when functions are protected.
         """
         findings: List[Finding] = []
-        if not source:
+        if not source or not source.strip():
             return findings
 
-        # Run Solidity AST parser
+        # Run Solidity structural analyzer
         contracts = solidity_intelligence.parse(source)
 
         for contract in contracts:
+            # Skip interfaces and libraries for contract-level vulnerability checks
+            if contract.contract_type in ("interface", "library"):
+                continue
+
             for fn in contract.functions:
-                # Check 1: Reentrancy via Low-Level External Call & CEI Violation
-                for call in fn.external_calls:
-                    if call.call_type == "low_level_call":
-                        is_cei_violation = fn.cei_violation
+                # -------------------------------------------------------------
+                # 1. REENTRANCY ANALYSIS (Contextual CEI & Guard checks)
+                # -------------------------------------------------------------
+                if fn.external_calls:
+                    low_level_calls = [c for c in fn.external_calls if c.call_type in ("low_level_call", "delegatecall")]
+                    
+                    if low_level_calls:
+                        primary_call = low_level_calls[0]
                         has_guard = fn.has_reentrancy_guard
+                        is_cei_violation = fn.cei_violation
 
-                        severity = "critical" if (is_cei_violation and not has_guard) else "high" if not has_guard else "medium"
-                        desc = (
-                            f"Function '{fn.name}' performs external Ether transfer via low-level call at line {call.line_number}. "
-                            + ("A Checks-Effects-Interactions (CEI) violation was detected: state modifications occur after the external interaction. " if is_cei_violation else "")
-                            + ("No reentrancy synchronization guard (nonReentrant) was detected on this function." if not has_guard else "Reentrancy guard is present, but manual validation is recommended.")
-                        )
+                        if is_cei_violation and not has_guard:
+                            violating_lines = [str(sw.line_number) for sw in fn.cei_violating_writes]
+                            violating_stmts = [sw.raw_statement for sw in fn.cei_violating_writes[:2]]
+                            evidence_detail = (
+                                f"External call at line {primary_call.line_number} is followed by state update(s) at line(s) {', '.join(violating_lines)}. "
+                                f"Mutated expression: '{'; '.join(violating_stmts)}'."
+                            )
+                            findings.append(
+                                Finding(
+                                    analysis_id=analysis_id,
+                                    title=f"Potential Reentrancy (CEI Violation) in '{fn.name}'",
+                                    vulnerability_type="Reentrancy",
+                                    severity="critical",
+                                    description=(
+                                        f"Static analysis detected an external call prior to state mutation in '{fn.name}'. "
+                                        f"{evidence_detail} "
+                                        f"No reentrancy guard modifier was identified."
+                                    ),
+                                    file_path=file_name,
+                                    line_number=primary_call.line_number,
+                                    verification_status="needs_review",
+                                    attack_preconditions=(
+                                        "Function performs an external call to an untrusted or caller-controlled address before "
+                                        "completing state mutations, allowing a malicious fallback to re-enter."
+                                    ),
+                                    remediation_guidance=(
+                                        "Follow the Checks-Effects-Interactions pattern: update all state variables before making external calls. "
+                                        "Consider adding a mutex modifier such as OpenZeppelin's nonReentrant."
+                                    ),
+                                    historical_reference="The DAO Hack (2016), Lendf.Me (2020)"
+                                )
+                            )
 
+                # -------------------------------------------------------------
+                # 2. ACCESS-CONTROL WEAKNESSES
+                # -------------------------------------------------------------
+                # Check 2A: Dangerous / Unprotected selfdestruct
+                selfdestruct_ops = [op for op in fn.dangerous_ops if op.op_type == "selfdestruct"]
+                for op in selfdestruct_ops:
+                    is_publicly_callable = fn.visibility in ("public", "external")
+                    has_auth = fn.has_owner_guard
+                    is_uncertain = fn.access_control_uncertain
+
+                    if is_publicly_callable and not has_auth:
+                        if is_uncertain:
+                            # Modifier implementation could not be resolved from source
+                            findings.append(
+                                Finding(
+                                    analysis_id=analysis_id,
+                                    title=f"Uncertain Access Control on selfdestruct in '{fn.name}'",
+                                    vulnerability_type="Access Control",
+                                    severity="medium",
+                                    description=(
+                                        f"Function '{fn.name}' at line {op.line_number} invokes '{op.raw_statement}' with modifier(s) "
+                                        f"{fn.modifiers}, but the modifier definition(s) could not be resolved from the current source code. "
+                                        f"Authorization cannot be verified statically; manual review is required."
+                                    ),
+                                    file_path=file_name,
+                                    line_number=op.line_number,
+                                    verification_status="needs_review",
+                                    attack_preconditions="External caller invoking selfdestruct if modifier does not enforce sender authentication.",
+                                    remediation_guidance="Verify the inherited modifier's implementation enforces sender authorization.",
+                                    historical_reference="Parity Multisig Wallet Freeze (2017)"
+                                )
+                            )
+                        else:
+                            findings.append(
+                                Finding(
+                                    analysis_id=analysis_id,
+                                    title=f"Unprotected selfdestruct in '{fn.name}'",
+                                    vulnerability_type="Access Control",
+                                    severity="critical",
+                                    description=(
+                                        f"Function '{fn.name}' at line {op.line_number} is {fn.visibility} and invokes '{op.raw_statement}' "
+                                        f"without an identified access-control modifier (e.g. onlyOwner) or inline sender authorization check. "
+                                        f"Any external caller may trigger contract destruction."
+                                    ),
+                                    file_path=file_name,
+                                    line_number=op.line_number,
+                                    verification_status="needs_review",
+                                    attack_preconditions="Public execution pathway invoking selfdestruct without authorization checks.",
+                                    remediation_guidance=(
+                                        "Restrict the function using an access-control modifier (e.g. onlyOwner) or remove selfdestruct pursuant to EIP-6780."
+                                    ),
+                                    historical_reference="Parity Multisig Wallet Freeze (2017)"
+                                )
+                            )
+
+                # Check 2B: Dangerous tx.origin authentication check
+                tx_origin_ops = [op for op in fn.dangerous_ops if op.op_type == "tx_origin"]
+                for op in tx_origin_ops:
+                    if "authentication check" in op.context_notes:
                         findings.append(
                             Finding(
                                 analysis_id=analysis_id,
-                                title=f"Potential Reentrancy in '{fn.name}'",
-                                vulnerability_type="Reentrancy",
-                                severity=severity,
-                                description=desc,
+                                title=f"tx.origin Used for Authorization in '{fn.name}'",
+                                vulnerability_type="Access Control",
+                                severity="medium",
+                                description=(
+                                    f"Function '{fn.name}' at line {op.line_number} uses tx.origin in an authentication check: '{op.raw_statement}'. "
+                                    f"Using tx.origin for access control leaves the contract vulnerable to phishing attacks where an authorized user "
+                                    f"is tricked into calling a malicious contract."
+                                ),
                                 file_path=file_name,
-                                line_number=call.line_number,
-                                verification_status="needs_review",  # Requires sandbox verification
+                                line_number=op.line_number,
+                                verification_status="needs_review",
                                 attack_preconditions=(
-                                    "Contract executes external call to untrusted recipient before state updates are finalized, "
-                                    "allowing malicious fallback hook to re-enter."
+                                    "An authorized user interacts with an intermediate contract that forwards a transaction to this contract."
                                 ),
-                                remediation_guidance=(
-                                    "Move internal state updates prior to external interaction (Checks-Effects-Interactions). "
-                                    "Apply OpenZeppelin ReentrancyGuard nonReentrant modifier."
-                                ),
-                                historical_reference="The DAO Hack (2016), Lendf.Me (2020)"
+                                remediation_guidance="Replace tx.origin with msg.sender for sender authorization.",
+                                historical_reference="SWC-115"
                             )
                         )
 
-                # Check 2: Unprotected selfdestruct / suicide
-                if "selfdestruct(" in fn.raw_body or "suicide(" in fn.raw_body:
-                    has_auth = fn.has_owner_guard or any("owner" in p.lower() or "auth" in p.lower() for p in fn.parameters)
-                    findings.append(
-                        Finding(
-                            analysis_id=analysis_id,
-                            title=f"Destructive Selfdestruct Opcode in '{fn.name}'",
-                            vulnerability_type="Arbitrary Selfdestruct",
-                            severity="critical" if not has_auth else "high",
-                            description=(
-                                f"Function '{fn.name}' contains a selfdestruct instruction at line {fn.start_line}. "
-                                + ("The function lacks explicit authorization modifiers (onlyOwner), exposing bytecode destruction to unauthenticated callers." if not has_auth else "Guarded by access control, but selfdestruct is deprecated under EIP-6780.")
-                            ),
-                            file_path=file_name,
-                            line_number=fn.start_line,
-                            verification_status="needs_review",  # Requires sandbox verification
-                            attack_preconditions="Public or insufficiently authenticated execution pathway invoking selfdestruct.",
-                            remediation_guidance="Deprecate selfdestruct pursuant to EIP-6780. Ensure multi-signature governance guards critical administrative pathways.",
-                            historical_reference="Parity Multisig Wallet Freeze (2017)"
-                        )
-                    )
+                # Check 2C: Sensitive state-mutating functions that are public/external without verified access controls
+                sensitive_names = {"setowner", "transferownership", "changeadmin", "updateowner", "setadmin", "kill"}
+                if fn.name.lower() in sensitive_names and fn.visibility in ("public", "external"):
+                    if not fn.has_owner_guard:
+                        if fn.access_control_uncertain:
+                            findings.append(
+                                Finding(
+                                    analysis_id=analysis_id,
+                                    title=f"Uncertain Access Control on Sensitive Function '{fn.name}'",
+                                    vulnerability_type="Access Control",
+                                    severity="medium",
+                                    description=(
+                                        f"Function '{fn.name}' is declared {fn.visibility} with modifier(s) {fn.modifiers}, "
+                                        f"but the modifier implementation cannot be resolved from the source to confirm authorization logic. "
+                                        f"Access control is uncertain."
+                                    ),
+                                    file_path=file_name,
+                                    line_number=fn.start_line,
+                                    verification_status="needs_review",
+                                    attack_preconditions="External caller invoking sensitive function if modifier does not enforce sender authentication.",
+                                    remediation_guidance="Verify the inherited modifier enforces caller authorization.",
+                                    historical_reference="Rubixi Hack (2016)"
+                                )
+                            )
+                        else:
+                            findings.append(
+                                Finding(
+                                    analysis_id=analysis_id,
+                                    title=f"Unprotected Sensitive Function '{fn.name}'",
+                                    vulnerability_type="Access Control",
+                                    severity="high",
+                                    description=(
+                                        f"Function '{fn.name}' is declared {fn.visibility} without an access-control modifier or authorization guard. "
+                                        f"Administrative actions can be executed by arbitrary callers."
+                                    ),
+                                    file_path=file_name,
+                                    line_number=fn.start_line,
+                                    verification_status="needs_review",
+                                    attack_preconditions="Direct external call to privileged administrative function without authorization checks.",
+                                    remediation_guidance="Apply an access-control modifier such as onlyOwner to restrict callers.",
+                                    historical_reference="Rubixi Hack (2016)"
+                                )
+                            )
 
-                # Check 3: tx.origin Authorization
-                if "tx.origin" in fn.raw_body and ("require(" in fn.raw_body or "if (" in fn.raw_body):
-                    findings.append(
-                        Finding(
-                            analysis_id=analysis_id,
-                            title=f"Phishing Vector via tx.origin in '{fn.name}'",
-                            vulnerability_type="Authentication Bypass",
-                            severity="medium",
-                            description=f"Function '{fn.name}' validates authorization using tx.origin. Intermediate contract calls can impersonate the transaction originator.",
-                            file_path=file_name,
-                            line_number=fn.start_line,
-                            verification_status="needs_review",
-                            attack_preconditions="Victim signs a transaction interacting with an attacker contract which forwards execution to the target.",
-                            remediation_guidance="Replace tx.origin with msg.sender for sender-identity validation.",
-                            historical_reference="SWC-115"
-                        )
-                    )
-
-        # Fallback line-by-line inspection if no contracts were structurally recognized
-        if not findings and not contracts:
-            lines = source.splitlines()
-            for idx, line in enumerate(lines, start=1):
-                if ".call{value:" in line or ".call.value(" in line:
-                    findings.append(
-                        Finding(
-                            analysis_id=analysis_id,
-                            title="Potential Reentrancy via Low-Level Call",
-                            vulnerability_type="Reentrancy",
-                            severity="high",
-                            description="External Ether transfer via .call{} without apparent ReentrancyGuard.",
-                            file_path=file_name,
-                            line_number=idx,
-                            verification_status="needs_review",
-                            attack_preconditions="Contract sends ETH to msg.sender before internal balance reset.",
-                            remediation_guidance="Apply Checks-Effects-Interactions and nonReentrant modifier.",
-                            historical_reference="The DAO Hack (2016)"
-                        )
-                    )
-
-        # If clean, add an informational finding
-        if not findings:
-            findings.append(
-                Finding(
-                    analysis_id=analysis_id,
-                    title="Base Security Posture Verified",
-                    vulnerability_type="Informational",
-                    severity="informational",
-                    description="No classical reentrancy or unauthenticated destructive patterns identified in static AST analysis.",
-                    file_path=file_name,
-                    line_number=1,
-                    verification_status="verified",
-                    attack_preconditions="None identified.",
-                    remediation_guidance="Proceed with dynamic Foundry execution and invariant testing.",
-                    historical_reference=None
-                )
-            )
-
-                # Deduplicate findings by title, file_path, and line_number
-        seen_keys = set()
+        # Deduplicate findings by title, file_path, and line_number (preserving distinct vulnerabilities)
+        seen_keys: Set[Tuple[str, str, Optional[int]]] = set()
         deduped_findings: List[Finding] = []
         for f in findings:
             key = (f.title, f.file_path, f.line_number)
             if key not in seen_keys:
                 seen_keys.add(key)
                 deduped_findings.append(f)
-        findings = deduped_findings
 
-        return findings
+        return deduped_findings
 
 analysis_engine = SecurityAnalysisEngine()

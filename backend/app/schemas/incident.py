@@ -27,9 +27,19 @@ class IncidentRetrieveRequest(BaseModel):
     vulnerability_category: Optional[str] = None
     limit: int = 5
 
+class PreconditionStatusItem(BaseModel):
+    description: str
+    status: str  # 'verified', 'missing', 'unknown'
+    evidence_type: str = "DIRECT_SOURCE_EVIDENCE"  # 'DIRECT_SOURCE_EVIDENCE', 'HEURISTIC_INDICATION', 'UNKNOWN_CONDITION'
+    evidence: Optional[str] = None
+
 class IncidentMatchItem(BaseModel):
     incident: IncidentResponse
-    relevance_score: float
+    match_strength: str  # 'STRONG', 'WEAK', 'IRRELEVANT'
+    relevance_score: float  # Deterministically calculated via documented algorithm
+    attack_mechanism: str
+    why_it_matches: str
+    precondition_evaluation: List[PreconditionStatusItem] = []
     matched_preconditions: List[str] = []
     applicable_mechanisms: List[str] = []
     explanation: str
@@ -37,4 +47,4 @@ class IncidentMatchItem(BaseModel):
 class IncidentRetrieveResponse(BaseModel):
     matches: List[IncidentMatchItem]
     total_evaluated: int
-
+    has_relevant_matches: bool = True

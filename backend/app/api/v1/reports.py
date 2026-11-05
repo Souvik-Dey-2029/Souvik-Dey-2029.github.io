@@ -17,6 +17,7 @@ class ReportSummary(BaseModel):
     contract_name: str
     compiler_version: str
     status: str
+    summary: Optional[str] = None
     completed_at: Optional[datetime] = None
     total_findings: int
     critical_count: int
@@ -71,6 +72,7 @@ async def get_analysis_report(
         contract_name=contract.name,
         compiler_version=contract.compiler_version,
         status=analysis.status,
+        summary=analysis.summary,
         completed_at=analysis.completed_at,
         total_findings=len(findings),
         critical_count=crit,
@@ -117,6 +119,7 @@ async def download_markdown_report(
         f"- **Contract:** {report_data.contract_name} (solc {report_data.compiler_version})",
         f"- **Analysis ID:** {report_data.analysis_id}",
         f"- **Status:** {report_data.status.upper()}",
+        f"- **Summary:** {report_data.summary or 'N/A'}",
         f"- **Completed At:** {report_data.completed_at.isoformat() if report_data.completed_at else 'In Progress'}",
         f"",
         f"## Executive Summary",
@@ -131,6 +134,14 @@ async def download_markdown_report(
         f"## Vulnerability Findings",
         f""
     ]
+
+    if not report_data.findings:
+        md_lines.extend([
+            f"> [!NOTE]",
+            f"> No supported vulnerabilities detected by the current analysis.",
+            f"> This does not prove the contract is secure or free of vulnerabilities outside the supported rule set.",
+            f""
+        ])
 
     for idx, f in enumerate(report_data.findings, start=1):
         md_lines.extend([
