@@ -39,6 +39,7 @@ class PatchVerificationResponse(BaseModel):
     legitimate_flow_preserved: bool
     verification_verdict: str  # PATCH_VERIFIED, PATCH_FAILED, REGRESSION_DETECTED, INCONCLUSIVE
     summary: str
+    failure_kind: Optional[str] = None  # identical_source, compilation_error, setup_failure, exploit_not_blocked, legitimate_functionality_broken, etc.
     test_execution: Optional[ReplayResponse] = None
     created_at: datetime
 

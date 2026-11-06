@@ -250,6 +250,7 @@ async def verify_patch(
         exploit_blocked=patch_rec.exploit_blocked,
         legitimate_flow_preserved=patch_rec.legitimate_flow_preserved,
         verification_verdict=patch_rec.verification_verdict,
+        failure_kind=verification_res.get("failure_kind"),
         summary=patch_rec.summary,
         test_execution=replay_resp,
         created_at=patch_rec.created_at

@@ -5,19 +5,177 @@ and comparative patch verification (Vulnerable vs Patched).
 Executes genuine forge tests, captures exit codes, traces, stdout, stderr, and gas data.
 Strictly returns INCONCLUSIVE with diagnostic reason when tools are unavailable or fail.
 Never fabricates execution success.
+
+Patch verification uses structured per-test Forge JSON output to prevent false
+PATCH_VERIFIED classifications from substring matching.
 """
 
+import hashlib
+import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
 import time
 from datetime import datetime, timezone
-from typing import Dict, Any, Optional
+from typing import Dict, Any, List, Optional, Tuple
 from app.core.config import settings
 
 def get_utc_now() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def _normalize_source(source: str) -> str:
+    """Normalize Solidity source for identity comparison.
+    Strips comments, collapses whitespace, and lowercases so cosmetic edits
+    (extra blank lines, trailing spaces, comment-only changes) do not fool
+    the identity check.
+    """
+    # Remove single-line comments
+    text = re.sub(r'//[^\n]*', '', source)
+    # Remove multi-line comments
+    text = re.sub(r'/\*.*?\*/', '', text, flags=re.DOTALL)
+    # Collapse whitespace
+    text = re.sub(r'\s+', ' ', text).strip().lower()
+    return text
+
+
+def _sources_are_identical(src_a: str, src_b: str) -> bool:
+    """Return True when two Solidity sources are semantically identical
+    (ignoring comments and whitespace differences)."""
+    return _normalize_source(src_a) == _normalize_source(src_b)
+
+
+class ForgeTestResult:
+    """Structured result for a single Forge test function."""
+    __slots__ = ("name", "status", "reason", "gas_used", "raw")
+
+    def __init__(self, name: str, status: str, reason: str = "",
+                 gas_used: Optional[int] = None, raw: str = ""):
+        self.name = name            # e.g. "test_reentrancy_fails_on_patched()"
+        self.status = status        # "pass" | "fail" | "error" | "skip"
+        self.reason = reason        # revert/assertion reason if available
+        self.gas_used = gas_used
+        self.raw = raw              # original line from Forge output
+
+    @property
+    def passed(self) -> bool:
+        return self.status == "pass"
+
+    @property
+    def failed(self) -> bool:
+        return self.status in ("fail", "error")
+
+
+def _parse_forge_json(json_str: str) -> Optional[List[ForgeTestResult]]:
+    """Parse ``forge test --json`` structured output into per-test results.
+    Returns None if the JSON is unparseable or missing expected structure.
+    """
+    try:
+        data = json.loads(json_str)
+    except (json.JSONDecodeError, ValueError):
+        return None
+
+    results: List[ForgeTestResult] = []
+    # Forge JSON structure: { "<path>:<ContractName>": { "test_results": { "<fn>": { "status": ..., ... } } } }
+    if not isinstance(data, dict):
+        return None
+
+    for contract_key, contract_data in data.items():
+        if not isinstance(contract_data, dict):
+            continue
+        test_results = contract_data.get("test_results", {})
+        if not isinstance(test_results, dict):
+            continue
+        for fn_name, test_info in test_results.items():
+            if not isinstance(test_info, dict):
+                continue
+            raw_status = str(test_info.get("status", "")).lower()
+            if raw_status == "success":
+                status = "pass"
+            elif raw_status in ("failure", "revert"):
+                status = "fail"
+            else:
+                status = raw_status or "error"
+
+            reason = ""
+            decoded = test_info.get("decoded_logs", [])
+            if isinstance(decoded, list):
+                reason = " ".join(str(l) for l in decoded)
+            # Also capture the reason field directly
+            if test_info.get("reason"):
+                reason = str(test_info["reason"]) + (" " + reason if reason else "")
+
+            gas = test_info.get("gas_used")
+            gas_int = int(gas) if gas is not None else None
+
+            results.append(ForgeTestResult(
+                name=fn_name if fn_name.endswith("()") else fn_name + "()",
+                status=status,
+                reason=reason.strip(),
+                gas_used=gas_int,
+            ))
+
+    return results if results else None
+
+
+def _parse_forge_stdout(stdout: str) -> List[ForgeTestResult]:
+    """Fallback parser: extract per-test results from Forge plaintext stdout lines.
+    Each test line looks like:
+        [PASS] test_foo() (gas: 12345)
+        [FAIL: revert: ReentrancyGuard: reentrant call] test_bar() (gas: 6789)
+        [FAIL. Reason: ...] test_baz() (gas: 6789)
+    """
+    results: List[ForgeTestResult] = []
+    pattern = re.compile(
+        r'\[(PASS|FAIL)(?:[.:]?\s*(.*?))?\]\s+'    # [PASS] or [FAIL: reason] or [FAIL. Reason: ...]
+        r'(\S+\(\))'                                # test function name
+        r'(?:\s*\(gas:\s*(\d+)\))?'                 # optional gas
+    )
+    for line in stdout.splitlines():
+        m = pattern.search(line)
+        if m:
+            verdict = m.group(1).lower()  # "pass" or "fail"
+            reason = (m.group(2) or "").strip()
+            fn_name = m.group(3)
+            gas = int(m.group(4)) if m.group(4) else None
+            results.append(ForgeTestResult(
+                name=fn_name,
+                status=verdict,
+                reason=reason,
+                gas_used=gas,
+                raw=line.strip(),
+            ))
+    return results
+
+
+def _find_test_by_name(results: List[ForgeTestResult], name: str) -> Optional[ForgeTestResult]:
+    """Find a specific test result by function name (case-sensitive, exact match)."""
+    canonical = name if name.endswith("()") else name + "()"
+    for r in results:
+        if r.name == canonical:
+            return r
+    return None
+
+
+def _detect_setup_failure(stdout: str, stderr: str) -> bool:
+    """Detect whether Forge output indicates a setUp() failure, which means
+    test results cannot be trusted."""
+    combined = (stdout + "\n" + stderr).lower()
+    # Forge reports setup failures with specific markers
+    if "setup failed" in combined:
+        return True
+    if "[fail: setup" in combined or "[fail. reason: setup" in combined:
+        return True
+    # If there's a setUp revert, it will appear in trace
+    if "setup()" in combined and ("revert" in combined or "evmcreaterror" in combined):
+        # Only if no actual test results followed
+        test_line_pattern = re.compile(r'\[(PASS|FAIL)')
+        if not test_line_pattern.search(stdout):
+            return True
+    return False
+
 
 class FoundryRunner:
     """
@@ -45,7 +203,8 @@ class FoundryRunner:
 
     def resolve_solc_dir(self, compiler_version: str = "0.8.20") -> Optional[str]:
         try:
-            import solcx
+            # pyrefly: ignore[missing-import]
+            import solcx  # type: ignore[import-not-found]
             clean_ver = compiler_version.replace("v", "").strip()
             installed = [str(v) for v in solcx.get_installed_solc_versions()]
             if clean_ver not in installed:
@@ -59,11 +218,10 @@ class FoundryRunner:
         """
         Extracts the main non-abstract contract name from Solidity source code.
         """
-        import re
-        matches = re.findall(r'(?<!abstract\s)contract\s+([A-Za-z0-9_]+)', source_code)
+        matches = re.findall(r'(?<!abstract\s)\bcontract\s+([A-Za-z0-9_]+)', source_code)
         if matches:
             return matches[-1]
-        all_matches = re.findall(r'contract\s+([A-Za-z0-9_]+)', source_code)
+        all_matches = re.findall(r'\bcontract\s+([A-Za-z0-9_]+)', source_code)
         if all_matches:
             return all_matches[-1]
         return fallback_name.replace(".sol", "")
@@ -184,6 +342,20 @@ class FoundryRunner:
                 # Parse gas from test output if available
                 gas_used = self._extract_gas_used(stdout)
 
+                # Detect setup failure — do not trust test results
+                if _detect_setup_failure(stdout, stderr):
+                    return {
+                        "result_state": "INCONCLUSIVE",
+                        "status": "failed",
+                        "execution_trace": stdout or stderr,
+                        "gas_used": None,
+                        "duration_ms": duration_ms,
+                        "stdout": stdout,
+                        "stderr": stderr,
+                        "error_message": "Test setUp() failed — cannot determine exploit result.",
+                        "failure_kind": "setup_failure",
+                    }
+
                 # Determine explicit result state
                 if proc.returncode == 0 and "[PASS]" in stdout:
                     result_state = "REPRODUCED"
@@ -251,7 +423,31 @@ class FoundryRunner:
         1. Attack succeeds on vulnerable code.
         2. Attack is blocked on patched code.
         3. Legitimate withdrawal functions normally.
+
+        Identity guard: if patched source is identical to vulnerable source,
+        returns PATCH_FAILED immediately (a no-op patch cannot fix anything).
         """
+        # ── Identity guard ──────────────────────────────────────────────
+        if _sources_are_identical(vulnerable_source, patched_source):
+            return {
+                "verdict": "PATCH_FAILED",
+                "exploit_blocked": False,
+                "legitimate_flow_preserved": False,
+                "failure_kind": "identical_source",
+                "summary": (
+                    "Patch rejected: the patched contract is identical to the vulnerable "
+                    "contract (ignoring whitespace/comments). A no-op patch cannot fix a vulnerability."
+                ),
+                "vulnerable_run": {
+                    "result_state": "SKIPPED",
+                    "error_message": "Skipped — patch is identical to vulnerable source.",
+                },
+                "patched_run": {
+                    "result_state": "SKIPPED",
+                    "error_message": "Skipped — patch is identical to vulnerable source.",
+                },
+            }
+
         vuln_name = self._find_primary_contract_name(vulnerable_source, contract_name)
         patched_name = self._find_primary_contract_name(patched_source, contract_name)
         vuln_res = await self.execute_exploit_replay(
@@ -267,37 +463,62 @@ class FoundryRunner:
         patch_blocked = patch_res["exploit_blocked"]
         legit_preserved = patch_res["legitimate_flow_preserved"]
 
+        # ── Determine verdict ───────────────────────────────────────────
         if vuln_res["result_state"] == "INCONCLUSIVE" or patch_res["result_state"] == "INCONCLUSIVE":
             verdict = "INCONCLUSIVE"
+            failure_kind = patch_res.get("failure_kind") or "inconclusive_run"
             summary = (
                 f"Patch verification inconclusive: "
                 f"Vulnerable run: {vuln_res['result_state']} ({vuln_res.get('error_message') or 'no error'}), "
                 f"Patched run: {patch_res['result_state']} ({patch_res.get('error_message') or 'no error'})."
             )
+        elif not vuln_reproduced:
+            # If we can't reproduce the exploit on the vulnerable contract,
+            # we cannot confirm the patch fixed anything.
+            verdict = "INCONCLUSIVE"
+            failure_kind = "exploit_not_reproduced"
+            summary = (
+                f"Cannot verify patch: the exploit could not be reproduced on the "
+                f"vulnerable contract (result: {vuln_res['result_state']}). "
+                f"Without a baseline exploit, patch efficacy cannot be confirmed."
+            )
         elif vuln_reproduced and patch_blocked and legit_preserved:
             verdict = "PATCH_VERIFIED"
+            failure_kind = None
             summary = (
                 "Verified: The patched implementation successfully neutralizes reentrancy via "
                 "Checks-Effects-Interactions / synchronization mutex. Legitimate user withdrawals continue to function correctly."
             )
+        elif vuln_reproduced and patch_blocked and not legit_preserved:
+            verdict = "REGRESSION_DETECTED"
+            failure_kind = "legitimate_functionality_broken"
+            summary = (
+                "Regression detected: The exploit was blocked on the patched contract, but "
+                "legitimate withdrawal functionality failed. The patch breaks normal operations."
+            )
         elif not patch_blocked:
             verdict = "PATCH_FAILED"
+            failure_kind = "exploit_not_blocked"
             summary = (
                 "Patch Ineffective: The exploit vector was still successfully executed against the patched contract. "
                 "State or synchronization vulnerability remains active."
             )
         else:
             verdict = "INCONCLUSIVE"
+            failure_kind = "ambiguous_results"
             summary = f"Patch verification result: Vulnerable={vuln_res['result_state']}, PatchedBlocked={patch_blocked}, LegitPreserved={legit_preserved}."
 
-        return {
+        result = {
             "verdict": verdict,
             "exploit_blocked": patch_blocked,
             "legitimate_flow_preserved": legit_preserved,
             "summary": summary,
             "vulnerable_run": vuln_res,
-            "patched_run": patch_res
+            "patched_run": patch_res,
         }
+        if failure_kind:
+            result["failure_kind"] = failure_kind
+        return result
 
     async def execute_patch_test(
         self,
@@ -310,6 +531,9 @@ class FoundryRunner:
         Runs dual tests against the patched contract:
         1. Attack test (must fail/revert)
         2. Normal withdrawal test (must pass)
+
+        Uses structured per-test Forge output (JSON primary, line-level fallback)
+        to classify each test individually. Never uses global substring matching.
         """
         start_time = time.time()
         if not patched_source or not patched_source.strip():
@@ -330,7 +554,8 @@ class FoundryRunner:
                 "result_state": "INCONCLUSIVE",
                 "exploit_blocked": False,
                 "legitimate_flow_preserved": False,
-                "error_message": "Foundry (forge) binary is unavailable."
+                "error_message": "Foundry (forge) binary is unavailable.",
+                "failure_kind": "forge_unavailable",
             }
 
         with tempfile.TemporaryDirectory(prefix="patch_eval_") as tmpdir:
@@ -365,7 +590,8 @@ class FoundryRunner:
                 if solc_dir:
                     env["PATH"] = solc_dir + os.pathsep + env.get("PATH", "")
 
-                cmd = [self.forge_bin, "test", "-vvv"]
+                # ── Run with --json for structured output ───────────────
+                cmd = [self.forge_bin, "test", "-vvv", "--json"]
                 proc = subprocess.run(
                     cmd,
                     cwd=tmpdir,
@@ -376,26 +602,134 @@ class FoundryRunner:
 
                 stdout = proc.stdout.decode("utf-8", errors="replace")
                 stderr = proc.stderr.decode("utf-8", errors="replace")
-
-                attack_blocked = "test_reentrancy_fails_on_patched()" in stdout and "[PASS]" in stdout
-                legit_passed = "test_legitimate_withdrawal_on_patched()" in stdout and "[PASS]" in stdout
                 duration_ms = int((time.time() - start_time) * 1000)
 
-                if proc.returncode == 0 and attack_blocked and legit_passed:
-                    result_state = "NOT_REPRODUCED"  # Attack could not reproduce on patch
-                elif proc.returncode != 0 and "Compiler run successful!" not in stdout:
-                    result_state = "INCONCLUSIVE"
-                else:
-                    result_state = "REPRODUCED" if not attack_blocked else "NOT_REPRODUCED"
+                # ── Detect setup failure ────────────────────────────────
+                if _detect_setup_failure(stdout, stderr):
+                    return {
+                        "result_state": "INCONCLUSIVE",
+                        "exploit_blocked": False,
+                        "legitimate_flow_preserved": False,
+                        "duration_ms": duration_ms,
+                        "stdout": stdout,
+                        "stderr": stderr,
+                        "error_message": "Test setUp() failed — cannot determine patch efficacy.",
+                        "failure_kind": "setup_failure",
+                    }
 
-                return {
+                # ── Parse structured test results ───────────────────────
+                # Try JSON first; fall back to line-level parsing
+                test_results = _parse_forge_json(stdout)
+                if test_results is None:
+                    # JSON may have been mixed with other output or --json
+                    # not supported; fall back to verbose output.
+                    # Re-run without --json if needed
+                    cmd_fallback = [self.forge_bin, "test", "-vvv"]
+                    proc_fb = subprocess.run(
+                        cmd_fallback,
+                        cwd=tmpdir,
+                        capture_output=True,
+                        timeout=timeout_seconds,
+                        env=env
+                    )
+                    stdout_fb = proc_fb.stdout.decode("utf-8", errors="replace")
+                    stderr_fb = proc_fb.stderr.decode("utf-8", errors="replace")
+                    stdout = stdout_fb
+                    stderr = stderr_fb
+                    test_results = _parse_forge_stdout(stdout)
+
+                # ── Detect compilation failure ──────────────────────────
+                if not test_results and proc.returncode != 0:
+                    # No test results at all — likely compilation failure
+                    is_compile_error = (
+                        "compiler" in stderr.lower()
+                        or "error" in stderr.lower()
+                        or "solc" in stderr.lower()
+                        or proc.returncode != 0
+                    )
+                    return {
+                        "result_state": "INCONCLUSIVE",
+                        "exploit_blocked": False,
+                        "legitimate_flow_preserved": False,
+                        "duration_ms": duration_ms,
+                        "stdout": stdout,
+                        "stderr": stderr,
+                        "error_message": f"Patch compilation/execution failed: {stderr[:300] or stdout[:300]}",
+                        "failure_kind": "compilation_error" if is_compile_error else "no_test_results",
+                    }
+
+                # ── Look up the two specific required tests by name ─────
+                attack_test = _find_test_by_name(
+                    test_results, "test_reentrancy_fails_on_patched()"
+                )
+                legit_test = _find_test_by_name(
+                    test_results, "test_legitimate_withdrawal_on_patched()"
+                )
+
+                # ── Classify per-test results strictly ──────────────────
+                # attack_blocked = True only if the attack test PASSED
+                # (meaning the try/catch caught the revert or attacker balance check passed)
+                if attack_test is None:
+                    attack_blocked = False
+                    attack_note = "Attack test not found in Forge output."
+                elif attack_test.passed:
+                    attack_blocked = True
+                    attack_note = f"Attack test passed: {attack_test.reason or 'exploit blocked'}."
+                else:
+                    attack_blocked = False
+                    attack_note = f"Attack test failed: {attack_test.reason or 'exploit may have succeeded'}."
+
+                if legit_test is None:
+                    legit_passed = False
+                    legit_note = "Legitimate withdrawal test not found in Forge output."
+                elif legit_test.passed:
+                    legit_passed = True
+                    legit_note = "Legitimate withdrawal works correctly."
+                else:
+                    legit_passed = False
+                    legit_note = f"Legitimate withdrawal failed: {legit_test.reason or 'unknown reason'}."
+
+                # ── Determine result_state ──────────────────────────────
+                if attack_test is None or legit_test is None:
+                    # Required tests missing — ambiguous, cannot classify
+                    result_state = "INCONCLUSIVE"
+                    failure_kind = "missing_required_tests"
+                elif attack_blocked and legit_passed:
+                    result_state = "NOT_REPRODUCED"  # Attack could not reproduce on patch
+                    failure_kind = None
+                elif attack_blocked and not legit_passed:
+                    result_state = "REGRESSION"
+                    failure_kind = "legitimate_functionality_broken"
+                elif not attack_blocked:
+                    result_state = "REPRODUCED"  # Attack succeeded even on patch
+                    failure_kind = "exploit_not_blocked"
+                else:
+                    result_state = "INCONCLUSIVE"
+                    failure_kind = "ambiguous_results"
+
+                result = {
                     "result_state": result_state,
                     "exploit_blocked": attack_blocked,
                     "legitimate_flow_preserved": legit_passed,
                     "duration_ms": duration_ms,
                     "stdout": stdout,
                     "stderr": stderr,
-                    "error_message": None if result_state != "INCONCLUSIVE" else "Patch test compilation failed."
+                    "error_message": None if result_state not in ("INCONCLUSIVE",) else f"{attack_note} {legit_note}".strip(),
+                }
+                if failure_kind:
+                    result["failure_kind"] = failure_kind
+                return result
+
+            except subprocess.TimeoutExpired:
+                return {
+                    "result_state": "INCONCLUSIVE",
+                    "exploit_blocked": False,
+                    "legitimate_flow_preserved": False,
+                    "duration_ms": timeout_seconds * 1000,
+                    "stdout": "",
+                    "stderr": "TimeoutExpired",
+                    "error_message": "Patch test execution timed out.",
+                    "failure_kind": "timeout",
                 }
             except Exception as e:
                 return {
@@ -405,11 +739,11 @@ class FoundryRunner:
                     "duration_ms": int((time.time() - start_time) * 1000),
                     "stdout": "",
                     "stderr": str(e),
-                    "error_message": str(e)
+                    "error_message": str(e),
+                    "failure_kind": "exception",
                 }
 
     def _extract_gas_used(self, stdout: str) -> Optional[int]:
-        import re
         match = re.search(r"\(gas:\s*(\d+)\)", stdout)
         if match:
             try:
@@ -481,6 +815,7 @@ contract ExploitReplayTest {{
 
     function test_exploit_replay() public {{
         vm.deal(address(attacker), 1 ether);
+        vm.prank(address(attacker));
         attacker.executeAttack{{value: 1 ether}}();
         // If reentrancy succeeded, attacker received more than their 1 ether deposit
         require(address(attacker).balance >= 2 ether, "Attack failed to reproduce reentrancy");
@@ -547,6 +882,7 @@ contract PatchVerificationTest {{
 
     function test_reentrancy_fails_on_patched() public {{
         vm.deal(address(attacker), 1 ether);
+        vm.prank(address(attacker));
         try attacker.executeAttack{{value: 1 ether}}() {{
             require(address(attacker).balance <= 1 ether, "Attack drained funds from patched contract");
         }} catch {{
