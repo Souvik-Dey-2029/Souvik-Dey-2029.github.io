@@ -148,6 +148,17 @@ ExploitReplay uses **Supabase PostgreSQL** with strict Row Level Security (RLS):
 
 ---
 
+## PayPal Monetization & Checkout Integration
+
+ExploitReplay integrates PayPal REST API v2 (Orders v2) for subscription and pay-per-analysis monetization:
+
+- **Server-Enforced Catalog**: Three pricing tiers (`Basic Scan` @ $19, `Advanced Investigation` @ $49, and `Full Validation` @ $99 in beta). Prices and entitlements are strictly server-side.
+- **Verification & Capture**: Frontend initiates orders via backend, PayPal JS SDK renders the checkout buttons, and backend verifies amounts and currencies before provisioning entitlements.
+- **Idempotency & Webhooks**: Handlers for `PAYMENT.CAPTURE.COMPLETED`, `DENIED`, `REFUNDED`, and `REVERSED` with event deduplication.
+- **Documentation**: See [PAYPAL_SETUP.md](file:///d:/Development/Projects/TEAM%20PROJECTS/ExploitReplay/PAYPAL_SETUP.md) for sandbox test accounts, webhook registration, and live deployment configuration.
+
+---
+
 ## License
 MIT
 

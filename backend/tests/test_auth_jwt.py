@@ -124,8 +124,10 @@ async def test_resource_ownership_enforcement():
     from app.core.database import engine
     from sqlalchemy import text
     async with engine.begin() as conn:
-        for uid, email in [("11111111-1111-4111-a111-111111111111", "user_a@example.com"), ("22222222-2222-4222-a222-222222222222", "user_b@example.com")]:
-            await conn.execute(text(f"INSERT INTO auth.users (id, aud, role, email) VALUES ('{uid}'::uuid, 'authenticated', 'authenticated', '{email}') ON CONFLICT (id) DO NOTHING;"))
+        dialect_name = engine.dialect.name
+        if dialect_name == "postgresql":
+            for uid, email in [("11111111-1111-4111-a111-111111111111", "user_a@example.com"), ("22222222-2222-4222-a222-222222222222", "user_b@example.com")]:
+                await conn.execute(text(f"INSERT INTO auth.users (id, aud, role, email) VALUES ('{uid}'::uuid, 'authenticated', 'authenticated', '{email}') ON CONFLICT (id) DO NOTHING;"))
     user_a_token = create_test_token("11111111-1111-4111-a111-111111111111", "user_a@example.com")
     user_b_token = create_test_token("22222222-2222-4222-a222-222222222222", "user_b@example.com")
 

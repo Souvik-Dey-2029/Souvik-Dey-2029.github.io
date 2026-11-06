@@ -8,8 +8,13 @@ import {
   Search,
   Terminal,
   LogOut,
+  CreditCard,
+  Sparkles,
+  ArrowLeft,
 } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { ProfileMenu } from "@/components/navigation/ProfileMenu";
+import { PlansPopover } from "@/components/pricing/PlansPopover";
 
 interface NavbarProps {
   onSearchClick?: () => void;
@@ -17,11 +22,11 @@ interface NavbarProps {
 
 export function Navbar({ onSearchClick }: NavbarProps) {
   const pathname = usePathname();
-  const { logout, userEmail } = useAuth();
+  const { logout, userEmail, isAuthenticated } = useAuth();
 
   return (
     <header className="h-14 border-b-2 border-er-border bg-er-surface sticky top-0 z-40 px-4 md:px-6 flex items-center justify-between">
-      {/* Brand */}
+      {/* Brand & Back to Home */}
       <div className="flex items-center gap-3">
         <Link href="/dashboard" className="flex items-center gap-2.5 group">
           <div className="w-8 h-8 rounded-er-md bg-er-accent border-2 border-er-border flex items-center justify-center text-er-text shadow-er-sm">
@@ -35,6 +40,16 @@ export function Navbar({ onSearchClick }: NavbarProps) {
               BETA
             </span>
           </div>
+        </Link>
+
+        {/* Prominent Back to Home link */}
+        <Link
+          href="/"
+          title="Return to public landing page without signing out"
+          className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-er-sm bg-er-surface-alt border border-er-border text-xs font-mono font-semibold text-er-text-secondary hover:text-er-text hover:border-er-accent transition-colors shadow-xs ml-2"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>← Back to Home</span>
         </Link>
       </div>
 
@@ -52,6 +67,9 @@ export function Navbar({ onSearchClick }: NavbarProps) {
           </kbd>
         </button>
 
+        {/* Dashboard Top-Navbar Plans Popover Interaction */}
+        <PlansPopover />
+
         {/* Action: New Scan / Analysis */}
         <Link
           href="/analyses/new"
@@ -61,14 +79,8 @@ export function Navbar({ onSearchClick }: NavbarProps) {
           <span>New Analysis</span>
         </Link>
 
-        {/* Action: Logout */}
-        <button
-          onClick={() => logout()}
-          title="Sign out of security terminal"
-          className="p-1.5 rounded-er-sm border-2 border-er-border bg-er-surface hover:bg-er-danger-surface hover:text-er-danger transition-colors text-er-text-secondary shadow-er-sm"
-        >
-          <LogOut className="w-4 h-4" />
-        </button>
+        {/* Profile Menu Dropdown */}
+        <ProfileMenu />
       </div>
     </header>
   );

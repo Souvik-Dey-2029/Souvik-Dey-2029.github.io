@@ -188,4 +188,64 @@ export interface PaymentEntitlement {
   credits_remaining: number;
   demo_mode: boolean;
   unrestricted_access: boolean;
+  has_active_subscription?: boolean;
+  active_plans?: string[];
+  unlocked_features?: string[];
 }
+
+export interface PlanFeature {
+  name: string;
+  included: boolean;
+  description?: string | null;
+}
+
+export interface PlanDetail {
+  id: string;
+  name: string;
+  description: string;
+  price: number;
+  currency: string;
+  features: PlanFeature[];
+  recommended: boolean;
+  coming_soon: boolean;
+  tier: number;
+}
+
+export interface PaymentConfig {
+  client_id: string;
+  currency: string;
+  mode: string;
+  is_live: boolean;
+  payment_demo_mode?: boolean;
+}
+
+export interface DemoCheckoutResult {
+  success: boolean;
+  status: string;
+  plan_id: string;
+  plan_name: string;
+  amount: string;
+  currency: string;
+  entitlements_unlocked: string[];
+  message: string;
+}
+
+
+export interface PaymentTransactionSummary {
+  id: string;
+  paypal_order_id: string;
+  paypal_capture_id?: string | null;
+  plan_id?: string | null;
+  amount: string;
+  currency: string;
+  status: string;
+  created_at: string;
+}
+
+export interface UserPaymentProfile {
+  user_id: string;
+  unlocked_features: string[];
+  active_plans: string[];
+  recent_transactions: PaymentTransactionSummary[];
+}
+

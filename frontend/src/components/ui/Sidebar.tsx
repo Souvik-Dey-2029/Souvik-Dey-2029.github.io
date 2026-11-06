@@ -11,6 +11,7 @@ import {
   Code2,
   Database,
   Settings,
+  CreditCard,
   Zap,
 } from "lucide-react";
 
@@ -21,6 +22,7 @@ const navigationItems = [
   { name: "Findings", href: "/findings", icon: AlertTriangle, badge: "3" },
   { name: "Contract Workspace", href: "/workspace", icon: Code2 },
   { name: "Exploit Corpus", href: "/knowledge-base", icon: Database },
+  { name: "Plans & Pricing", href: "/pricing", icon: CreditCard },
   { name: "Settings", href: "/settings", icon: Settings },
 ];
 

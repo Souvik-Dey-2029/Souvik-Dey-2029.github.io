@@ -32,10 +32,20 @@ class Settings(BaseSettings):
     FOUNDRY_EXECUTION_SERVICE_URL: Optional[str] = None
     FOUNDRY_EXECUTION_SERVICE_API_KEY: Optional[str] = None
 
-    # PayPal API credentials (optional for payments)
+    # PayPal API credentials
     PAYPAL_CLIENT_ID: Optional[str] = None
     PAYPAL_CLIENT_SECRET: Optional[str] = None
-    PAYPAL_ENVIRONMENT: str = "sandbox"
+    PAYPAL_ENVIRONMENT: str = "sandbox"  # "sandbox" or "live"
+    PAYPAL_MODE: Optional[str] = None    # Alias for PAYPAL_ENVIRONMENT if set
+    PAYPAL_WEBHOOK_ID: Optional[str] = None
+    PAYPAL_CURRENCY: str = "USD"
+    PAYMENT_DEMO_MODE: bool = False      # Explicit separated Payment Demonstration Mode
+
+    @property
+    def active_paypal_environment(self) -> str:
+        """Returns normalized PayPal environment: sandbox or live."""
+        mode = self.PAYPAL_MODE or self.PAYPAL_ENVIRONMENT or "sandbox"
+        return "live" if mode.lower() in ("live", "production") else "sandbox"
 
     @property
     def cors_origins_list(self) -> List[str]:

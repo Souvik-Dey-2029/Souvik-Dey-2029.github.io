@@ -285,16 +285,25 @@ export const api = {
   },
 
   // PayPal Payments & Entitlements
-  createPaymentOrder: async (planType = "pay_per_verification", credits = 1) => {
+  getPaymentConfig: async (): Promise<{ client_id: string; currency: string; mode: string; is_live: boolean; payment_demo_mode?: boolean }> => {
+    return apiRequest<{ client_id: string; currency: string; mode: string; is_live: boolean; payment_demo_mode?: boolean }>("/api/v1/payments/config");
+  },
+
+  getPlansCatalog: async (): Promise<{ plans: any[]; currency: string }> => {
+    return apiRequest<{ plans: any[]; currency: string }>("/api/v1/payments/plans");
+  },
+
+  createPaymentOrder: async (planId = "advanced_investigation", credits = 1) => {
     return apiRequest<{
       order_id: string;
       approval_url?: string;
       status: string;
       amount: string;
       currency: string;
+      plan_id: string;
     }>("/api/v1/payments/create-order", {
       method: "POST",
-      body: JSON.stringify({ plan_type: planType, credits }),
+      body: JSON.stringify({ plan_id: planId, plan_type: planId, credits }),
     });
   },
 
@@ -302,13 +311,41 @@ export const api = {
     return apiRequest<{
       transaction_id: string;
       paypal_order_id: string;
+      paypal_capture_id?: string;
       status: string;
-      credits_granted: number;
+      plan_id: string;
+      amount: string;
+      currency: string;
+      entitlements_unlocked: string[];
       user_id: string;
     }>("/api/v1/payments/capture-order", {
       method: "POST",
       body: JSON.stringify({ order_id: orderId }),
     });
+  },
+
+  executeDemoCheckout: async (planId: string) => {
+    return apiRequest<{
+      success: boolean;
+      status: string;
+      plan_id: string;
+      plan_name: string;
+      amount: string;
+      currency: string;
+      entitlements_unlocked: string[];
+      message: string;
+    }>("/api/v1/payments/demo-checkout", {
+      method: "POST",
+      body: JSON.stringify({ plan_id: planId }),
+    });
+  },
+
+  getTransactions: async (): Promise<any[]> => {
+    return apiRequest<any[]>("/api/v1/payments/transactions");
+  },
+
+  getMyPaymentProfile: async (): Promise<any> => {
+    return apiRequest<any>("/api/v1/payments/me");
   },
 
   getEntitlements: async (): Promise<PaymentEntitlement> => {
@@ -341,7 +378,12 @@ export const {
   executeReplay,
   getReplay,
   verifyPatch,
+  getPaymentConfig,
+  getPlansCatalog,
   createPaymentOrder,
   capturePaymentOrder,
+  executeDemoCheckout,
+  getTransactions,
+  getMyPaymentProfile,
   getEntitlements,
 } = api;

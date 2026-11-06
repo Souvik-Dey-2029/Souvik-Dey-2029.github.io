@@ -1,10 +1,35 @@
 import uuid
 from datetime import datetime, timezone
 from typing import Optional, List
-from sqlalchemy import String, Text, DateTime, ForeignKey, Integer, Boolean, Float, BigInteger
-from sqlalchemy.dialects.postgresql import UUID, JSONB
+from sqlalchemy import String, Text, DateTime, ForeignKey, Integer, Boolean, Float, BigInteger, TypeDecorator, CHAR, Index
+from sqlalchemy.dialects.postgresql import UUID as PG_UUID, JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.database import Base
+
+class GUID(TypeDecorator):
+    """
+    Platform-independent GUID/UUID type.
+    Uses PostgreSQL's native UUID type when on Postgres,
+    and CHAR(36) on SQLite and other engines to preserve string representation.
+    """
+    impl = CHAR
+    cache_ok = True
+
+    def load_dialect_impl(self, dialect):
+        if dialect.name == "postgresql":
+            return dialect.type_descriptor(PG_GUID())
+        else:
+            return dialect.type_descriptor(CHAR(36))
+
+    def process_bind_param(self, value, dialect):
+        if value is None:
+            return value
+        return str(value)
+
+    def process_result_value(self, value, dialect):
+        if value is None:
+            return value
+        return str(value)
 
 def generate_uuid() -> str:
     """Generate a string representation of a random UUID."""
@@ -20,7 +45,7 @@ class Profile(Base):
     """
     __tablename__ = "profiles"
 
-    id: Mapped[str] = mapped_column(UUID(as_uuid=False), primary_key=True)
+    id: Mapped[str] = mapped_column(GUID(), primary_key=True)
     email: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     full_name: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     avatar_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
@@ -35,8 +60,8 @@ class Project(Base):
     """
     __tablename__ = "projects"
 
-    id: Mapped[str] = mapped_column(UUID(as_uuid=False), primary_key=True, default=generate_uuid)
-    user_id: Mapped[str] = mapped_column(UUID(as_uuid=False), nullable=False, index=True)
+    id: Mapped[str] = mapped_column(GUID(), primary_key=True, default=generate_uuid)
+    user_id: Mapped[str] = mapped_column(GUID(), nullable=False, index=True)
     name: Mapped[str] = mapped_column(Text, nullable=False)
     description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     repository_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
@@ -57,9 +82,9 @@ class Contract(Base):
     """
     __tablename__ = "contracts"
 
-    id: Mapped[str] = mapped_column(UUID(as_uuid=False), primary_key=True, default=generate_uuid)
-    project_id: Mapped[str] = mapped_column(UUID(as_uuid=False), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
-    user_id: Mapped[str] = mapped_column(UUID(as_uuid=False), nullable=False, index=True)
+    id: Mapped[str] = mapped_column(GUID(), primary_key=True, default=generate_uuid)
+    project_id: Mapped[str] = mapped_column(GUID(), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id: Mapped[str] = mapped_column(GUID(), nullable=False, index=True)
     contract_name: Mapped[str] = mapped_column(Text, nullable=False)
     file_name: Mapped[str] = mapped_column(Text, nullable=False)
     storage_path: Mapped[str] = mapped_column(Text, nullable=False)
@@ -96,10 +121,10 @@ class Analysis(Base):
     """
     __tablename__ = "analyses"
 
-    id: Mapped[str] = mapped_column(UUID(as_uuid=False), primary_key=True, default=generate_uuid)
-    project_id: Mapped[str] = mapped_column(UUID(as_uuid=False), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
-    contract_id: Mapped[str] = mapped_column(UUID(as_uuid=False), ForeignKey("contracts.id", ondelete="CASCADE"), nullable=False, index=True)
-    user_id: Mapped[str] = mapped_column(UUID(as_uuid=False), nullable=False, index=True)
+    id: Mapped[str] = mapped_column(GUID(), primary_key=True, default=generate_uuid)
+    project_id: Mapped[str] = mapped_column(GUID(), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    contract_id: Mapped[str] = mapped_column(GUID(), ForeignKey("contracts.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id: Mapped[str] = mapped_column(GUID(), nullable=False, index=True)
     status: Mapped[str] = mapped_column(Text, default="pending")  # pending, running, completed, failed
     analysis_type: Mapped[str] = mapped_column(Text, default="quick")  # quick, deep, historical_exploit_replay
     started_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -166,10 +191,10 @@ class Finding(Base):
     __tablename__ = "findings"
     __allow_unmapped__ = True
 
-    id: Mapped[str] = mapped_column(UUID(as_uuid=False), primary_key=True, default=generate_uuid)
-    analysis_id: Mapped[str] = mapped_column(UUID(as_uuid=False), ForeignKey("analyses.id", ondelete="CASCADE"), nullable=False, index=True)
-    contract_id: Mapped[Optional[str]] = mapped_column(UUID(as_uuid=False), ForeignKey("contracts.id", ondelete="CASCADE"), nullable=True, index=True)
-    user_id: Mapped[Optional[str]] = mapped_column(UUID(as_uuid=False), nullable=True, index=True)
+    id: Mapped[str] = mapped_column(GUID(), primary_key=True, default=generate_uuid)
+    analysis_id: Mapped[str] = mapped_column(GUID(), ForeignKey("analyses.id", ondelete="CASCADE"), nullable=False, index=True)
+    contract_id: Mapped[Optional[str]] = mapped_column(GUID(), ForeignKey("contracts.id", ondelete="CASCADE"), nullable=True, index=True)
+    user_id: Mapped[Optional[str]] = mapped_column(GUID(), nullable=True, index=True)
     title: Mapped[str] = mapped_column(Text, nullable=False)
     vulnerability_type: Mapped[str] = mapped_column(Text, nullable=False)
     severity: Mapped[str] = mapped_column(Text, nullable=False)  # critical, high, medium, low, informational
@@ -271,7 +296,7 @@ class ExploitIncident(Base):
     """
     __tablename__ = "exploit_incidents"
 
-    id: Mapped[str] = mapped_column(UUID(as_uuid=False), primary_key=True, default=generate_uuid)
+    id: Mapped[str] = mapped_column(GUID(), primary_key=True, default=generate_uuid)
     incident_id: Mapped[str] = mapped_column(Text, unique=True, index=True, nullable=False)
     name: Mapped[str] = mapped_column(Text, nullable=False)
     protocol: Mapped[str] = mapped_column(Text, nullable=False)
@@ -352,11 +377,11 @@ class TestExecution(Base):
     __tablename__ = "test_executions"
     __allow_unmapped__ = True
 
-    id: Mapped[str] = mapped_column(UUID(as_uuid=False), primary_key=True, default=generate_uuid)
-    analysis_id: Mapped[str] = mapped_column(UUID(as_uuid=False), ForeignKey("analyses.id", ondelete="CASCADE"), nullable=False, index=True)
-    finding_id: Mapped[str] = mapped_column(UUID(as_uuid=False), ForeignKey("findings.id", ondelete="CASCADE"), nullable=False, index=True)
-    incident_id: Mapped[Optional[str]] = mapped_column(UUID(as_uuid=False), ForeignKey("exploit_incidents.id", ondelete="SET NULL"), nullable=True, index=True)
-    user_id: Mapped[str] = mapped_column(UUID(as_uuid=False), nullable=False, index=True)
+    id: Mapped[str] = mapped_column(GUID(), primary_key=True, default=generate_uuid)
+    analysis_id: Mapped[str] = mapped_column(GUID(), ForeignKey("analyses.id", ondelete="CASCADE"), nullable=False, index=True)
+    finding_id: Mapped[str] = mapped_column(GUID(), ForeignKey("findings.id", ondelete="CASCADE"), nullable=False, index=True)
+    incident_id: Mapped[Optional[str]] = mapped_column(GUID(), ForeignKey("exploit_incidents.id", ondelete="SET NULL"), nullable=True, index=True)
+    user_id: Mapped[str] = mapped_column(GUID(), nullable=False, index=True)
     execution_status: Mapped[str] = mapped_column(Text, default="PENDING")  # PENDING, RUNNING, REPRODUCED, NOT_REPRODUCED, INCONCLUSIVE, FAILED
     execution_environment: Mapped[str] = mapped_column(Text, default="foundry")
     execution_trace: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
@@ -455,12 +480,12 @@ class PatchVerification(Base):
     __tablename__ = "patch_verifications"
     __allow_unmapped__ = True
 
-    id: Mapped[str] = mapped_column(UUID(as_uuid=False), primary_key=True, default=generate_uuid)
-    test_execution_id: Mapped[str] = mapped_column(UUID(as_uuid=False), ForeignKey("test_executions.id", ondelete="CASCADE"), nullable=False, index=True)
-    finding_id: Mapped[str] = mapped_column(UUID(as_uuid=False), ForeignKey("findings.id", ondelete="CASCADE"), nullable=False, index=True)
-    user_id: Mapped[str] = mapped_column(UUID(as_uuid=False), nullable=False, index=True)
-    original_contract_id: Mapped[str] = mapped_column(UUID(as_uuid=False), ForeignKey("contracts.id", ondelete="CASCADE"), nullable=False, index=True)
-    patched_contract_id: Mapped[Optional[str]] = mapped_column(UUID(as_uuid=False), ForeignKey("contracts.id", ondelete="SET NULL"), nullable=True, index=True)
+    id: Mapped[str] = mapped_column(GUID(), primary_key=True, default=generate_uuid)
+    test_execution_id: Mapped[str] = mapped_column(GUID(), ForeignKey("test_executions.id", ondelete="CASCADE"), nullable=False, index=True)
+    finding_id: Mapped[str] = mapped_column(GUID(), ForeignKey("findings.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id: Mapped[str] = mapped_column(GUID(), nullable=False, index=True)
+    original_contract_id: Mapped[str] = mapped_column(GUID(), ForeignKey("contracts.id", ondelete="CASCADE"), nullable=False, index=True)
+    patched_contract_id: Mapped[Optional[str]] = mapped_column(GUID(), ForeignKey("contracts.id", ondelete="SET NULL"), nullable=True, index=True)
     verification_status: Mapped[str] = mapped_column(Text, default="INCONCLUSIVE")  # PATCH_VERIFIED, PATCH_FAILED, REGRESSION_DETECTED, INCONCLUSIVE
     exploit_prevented: Mapped[bool] = mapped_column(Boolean, default=False)
     legitimate_behavior_preserved: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -511,10 +536,10 @@ class Report(Base):
     """
     __tablename__ = "reports"
 
-    id: Mapped[str] = mapped_column(UUID(as_uuid=False), primary_key=True, default=generate_uuid)
-    user_id: Mapped[str] = mapped_column(UUID(as_uuid=False), nullable=False, index=True)
-    project_id: Mapped[str] = mapped_column(UUID(as_uuid=False), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
-    analysis_id: Mapped[str] = mapped_column(UUID(as_uuid=False), ForeignKey("analyses.id", ondelete="CASCADE"), nullable=False, index=True)
+    id: Mapped[str] = mapped_column(GUID(), primary_key=True, default=generate_uuid)
+    user_id: Mapped[str] = mapped_column(GUID(), nullable=False, index=True)
+    project_id: Mapped[str] = mapped_column(GUID(), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    analysis_id: Mapped[str] = mapped_column(GUID(), ForeignKey("analyses.id", ondelete="CASCADE"), nullable=False, index=True)
     report_type: Mapped[str] = mapped_column(Text, default="JSON")  # JSON, MARKDOWN, HTML, PDF
     report_data: Mapped[Optional[dict]] = mapped_column(JSONB, nullable=True)
     storage_path: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
@@ -531,15 +556,44 @@ class PaymentTransaction(Base):
     """
     __tablename__ = "payment_transactions"
 
-    id: Mapped[str] = mapped_column(UUID(as_uuid=False), primary_key=True, default=generate_uuid)
-    user_id: Mapped[str] = mapped_column(UUID(as_uuid=False), index=True, nullable=False)
+    id: Mapped[str] = mapped_column(GUID(), primary_key=True, default=generate_uuid)
+    user_id: Mapped[str] = mapped_column(GUID(), index=True, nullable=False)
     paypal_order_id: Mapped[str] = mapped_column(Text, unique=True, index=True, nullable=False)
     paypal_capture_id: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    plan_id: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     amount: Mapped[str] = mapped_column(Text, nullable=False)
     currency: Mapped[str] = mapped_column(Text, default="USD")
-    status: Mapped[str] = mapped_column(Text, default="CREATED")  # CREATED, APPROVED, COMPLETED, FAILED
+    status: Mapped[str] = mapped_column(Text, default="CREATED")  # CREATED, APPROVED, COMPLETED, FAILED, REFUNDED, REVERSED
     entitlement_type: Mapped[str] = mapped_column(Text, default="pay_per_verification")
     credits_granted: Mapped[int] = mapped_column(Integer, default=1)
     raw_payload: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=get_utc_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=get_utc_now, onupdate=get_utc_now)
+
+
+class UserEntitlement(Base):
+    """
+    Represents an active feature entitlement unlocked by a user's payment.
+    """
+    __tablename__ = "user_entitlements"
+
+    id: Mapped[str] = mapped_column(GUID(), primary_key=True, default=generate_uuid)
+    user_id: Mapped[str] = mapped_column(GUID(), index=True, nullable=False)
+    plan_id: Mapped[str] = mapped_column(Text, nullable=False)
+    entitlement_key: Mapped[str] = mapped_column(Text, nullable=False)  # e.g., 'solidity_analysis', 'historical_exploit_intel', 'exploit_replay'
+    source_transaction_id: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(Text, default="ACTIVE")  # ACTIVE, REVOKED, EXPIRED
+    granted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=get_utc_now)
+    revoked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ProcessedWebhookEvent(Base):
+    """
+    Stores processed PayPal webhook event IDs to guarantee idempotency.
+    """
+    __tablename__ = "processed_webhook_events"
+
+    id: Mapped[str] = mapped_column(GUID(), primary_key=True, default=generate_uuid)
+    event_id: Mapped[str] = mapped_column(Text, unique=True, index=True, nullable=False)
+    event_type: Mapped[str] = mapped_column(Text, nullable=False)
+    processed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=get_utc_now)

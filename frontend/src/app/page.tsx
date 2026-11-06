@@ -19,6 +19,7 @@ import { HeroTerminal3D } from "@/components/motion/HeroTerminal3D";
 import { MagneticButton } from "@/components/motion/MagneticButton";
 import { RevealOnScroll } from "@/components/motion/RevealOnScroll";
 import { SecurityGeometry } from "@/components/motion/SecurityGeometry";
+import { LandingNavbar } from "@/components/navigation/LandingNavbar";
 
 export default function LandingPage() {
   return (
@@ -28,59 +29,8 @@ export default function LandingPage() {
       <CustomCursor />
       <SecurityGeometry />
 
-      {/* 2. Top Navigation Bar */}
-      <header className="border-b-2 border-er-border bg-er-surface/90 backdrop-blur-md sticky top-0 z-40 px-6 py-3.5 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <Link href="/" className="flex items-center gap-2.5 group">
-            <div className="w-8 h-8 rounded-er-md bg-er-accent border-2 border-er-border flex items-center justify-center text-er-text shadow-er-sm group-hover:rotate-6 transition-transform">
-              <ShieldAlert className="w-4 h-4 stroke-[2.5]" />
-            </div>
-            <div className="flex items-baseline gap-1.5">
-              <span className="font-display font-bold text-lg text-er-text tracking-tight">
-                ExploitReplay
-              </span>
-              <span className="text-[10px] font-mono font-bold uppercase bg-er-surface-alt border border-er-border text-er-text px-1.5 py-0.2 rounded-er-sm">
-                Beta
-              </span>
-            </div>
-          </Link>
-        </div>
-
-        {/* Center links */}
-        <nav className="hidden md:flex items-center gap-6 text-xs text-er-text-secondary font-semibold">
-          <a href="#features" className="hover:text-er-text transition-colors">
-            Features
-          </a>
-          <a href="#how-it-works" className="hover:text-er-text transition-colors">
-            How It Works
-          </a>
-          <Link href="/knowledge-base" className="hover:text-er-text transition-colors">
-            Exploit Corpus
-          </Link>
-          <Link href="/workspace" className="hover:text-er-text transition-colors">
-            Workspace
-          </Link>
-        </nav>
-
-        {/* Right Actions */}
-        <div className="flex items-center gap-3">
-          <Link
-            href="/login"
-            className="text-xs font-semibold text-er-text-secondary hover:text-er-text px-3 py-1.5 transition-colors"
-          >
-            Sign In
-          </Link>
-          <MagneticButton>
-            <Link
-              href="/analyses/new"
-              className="neo-btn bg-er-accent text-er-text text-xs font-bold px-3.5 py-2 group shadow-er-sm hover:shadow-er-md"
-            >
-              <Terminal className="w-3.5 h-3.5 group-hover:rotate-12 transition-transform" />
-              <span>Start Investigating</span>
-            </Link>
-          </MagneticButton>
-        </div>
-      </header>
+      {/* 2. Top Navigation Bar (Authentication Aware) */}
+      <LandingNavbar />
 
       {/* 3. Hero Section: Editorial Neo-Brutalism with 3D Layered Security Terminal */}
       <section className="relative px-6 py-16 md:py-24 max-w-7xl mx-auto w-full z-10">
