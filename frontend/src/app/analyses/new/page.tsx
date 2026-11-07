@@ -3,21 +3,69 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AppShell } from "@/components/layout/AppShell";
-import { Upload, Terminal, ArrowRight } from "lucide-react";
+import { api } from "@/lib/api";
+import { Upload, Terminal, ArrowRight, AlertCircle } from "lucide-react";
 
 export default function NewAnalysisPage() {
   const router = useRouter();
   const [contractName, setContractName] = useState("VaultRouter.sol");
-  const [sourceCode, setSourceCode] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [sourceCode, setSourceCode] = useState(`// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
 
-  const handleSubmit = (e: React.FormEvent) => {
+contract VaultRouter {
+    mapping(address => uint256) public balances;
+
+    function deposit() external payable {
+        balances[msg.sender] += msg.value;
+    }
+
+    function withdraw(uint256 amount) external {
+        require(balances[msg.sender] >= amount, "Insufficient balance");
+
+        // Vulnerable external call before state balance reduction
+        (bool success, ) = msg.sender.call{value: amount}("");
+        require(success, "Ether transfer failed");
+
+        balances[msg.sender] -= amount;
+    }
+}
+`);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!sourceCode.trim()) {
+      setErrorMessage("Please provide Solidity source code to analyze.");
+      return;
+    }
+
     setIsSubmitting(true);
-    setTimeout(() => {
+    setErrorMessage(null);
+
+    try {
+      // 1. Get or create audit project
+      let projects = await api.getProjects();
+      let project = projects && projects.length > 0 ? projects[0] : null;
+
+      if (!project) {
+        project = await api.createProject("Smart Contract Security Audit", "Automated Slither & AST Audit Workspace");
+      }
+
+      // 2. Upload contract
+      const fileBlob = new Blob([sourceCode], { type: "text/plain" });
+      const file = new File([fileBlob], contractName.endsWith(".sol") ? contractName : `${contractName}.sol`);
+      const contract = await api.uploadContract(project.id, file);
+
+      // 3. Initiate analysis
+      const analysis = await api.createAnalysis(project.id, contract.id, "quick");
+
+      // 4. Navigate to workspace with active analysis context
+      router.push(`/workspace?analysisId=${analysis.id}&contractId=${contract.id}`);
+    } catch (err: any) {
+      setErrorMessage(err.message || "Failed to trigger analysis. Please check source code and try again.");
       setIsSubmitting(false);
-      router.push("/workspace");
-    }, 1200);
+    }
   };
 
   return (
@@ -31,9 +79,16 @@ export default function NewAnalysisPage() {
             <span className="text-er-danger font-display font-black text-xl">///</span>
           </div>
           <p className="text-xs text-er-text-secondary font-medium">
-            Upload raw Solidity source code to trigger AST parsing and historical exploit correlation.
+            Upload raw Solidity source code to trigger compiler-aware Slither static analysis and historical exploit correlation.
           </p>
         </div>
+
+        {errorMessage && (
+          <div className="p-3.5 bg-er-danger/10 border-2 border-er-danger rounded-er-md flex items-center gap-2.5 text-xs text-er-danger font-mono">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{errorMessage}</span>
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="neo-card p-6 space-y-5">
           <div className="space-y-1">
@@ -54,10 +109,10 @@ export default function NewAnalysisPage() {
               Solidity Source Code
             </label>
             <textarea
-              rows={12}
+              rows={14}
               value={sourceCode}
               onChange={(e) => setSourceCode(e.target.value)}
-              placeholder="// Paste Solidity code here... (pragma solidity ^0.8.0;)"
+              placeholder="// Paste Solidity code here... (pragma solidity ^0.8.20;)"
               className="w-full p-3 border-2 border-er-border rounded-er-md bg-er-code-bg text-er-code-text text-xs font-mono focus-ring shadow-er-sm"
             />
           </div>
@@ -65,10 +120,10 @@ export default function NewAnalysisPage() {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="neo-btn w-full bg-er-accent text-er-text font-bold text-xs py-3 flex items-center justify-center gap-2 shadow-er-md hover:bg-er-accent-dark"
+            className="neo-btn w-full bg-er-accent text-er-text font-bold text-xs py-3 flex items-center justify-center gap-2 shadow-er-md hover:bg-er-accent-dark disabled:opacity-50"
           >
             <Terminal className="w-4 h-4" />
-            <span>{isSubmitting ? "Running AST Engine..." : "Start Security Scan"}</span>
+            <span>{isSubmitting ? "Running Slither Static Analyzer..." : "Start Security Scan"}</span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </form>

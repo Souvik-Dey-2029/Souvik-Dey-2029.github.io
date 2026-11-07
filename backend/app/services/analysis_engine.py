@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.entities import Analysis, AnalysisJob, Finding, Contract
 from app.core.database import AsyncSessionLocal
 from app.services.solidity_ast import solidity_intelligence, FunctionNode, ContractStructure
+from app.services.slither_runner import slither_service, SlitherRunResult
 
 def get_utc_now() -> datetime:
     # Returns the current datetime in UTC timezone
@@ -14,8 +15,8 @@ def get_utc_now() -> datetime:
 class SecurityAnalysisEngine:
     """
     Orchestrates static analysis and rule-based vulnerability pattern inspection.
-    NOTE: This performs static heuristics analysis, not formal verification or dynamic EVM fuzzing.
-    Findings are potential static candidates requiring manual inspection or sandbox replay.
+    Integrates Slither analyzer with compiler version resolution and falls back
+    to structural AST pattern heuristics when needed.
     """
 
     async def execute_analysis_job(self, analysis_id: str) -> None:
@@ -33,6 +34,7 @@ class SecurityAnalysisEngine:
 
             analysis.status = "running"
             analysis.started_at = get_utc_now()
+            analysis.error_message = None
             await session.commit()
 
             # Retrieve contract source code
@@ -42,28 +44,90 @@ class SecurityAnalysisEngine:
             source = contract.source_code if contract and contract.source_code else ""
             file_name = contract.name if contract else "Contract.sol"
 
-# Stage 1: Structural Scoping & Parsing
+            if not source or not source.strip():
+                analysis.status = "failed"
+                analysis.completed_at = get_utc_now()
+                analysis.error_message = "Uploaded Solidity contract file is empty."
+                analysis.summary = "Analysis aborted: source code is empty."
+                await session.commit()
+                return
 
-            # Stage 2: Code Intelligence Analysis
-            findings_to_insert = self._analyze_solidity_source(source, file_name, analysis_id)
+            # Stage 1: Slither Static Analysis Execution
+            compiler_ver = contract.solidity_version if contract else None
+            slither_result = slither_service.analyze_source(
+                source,
+                filename=file_name,
+                compiler_version=compiler_ver
+            )
 
-# Stage 3: Exploit Corpus Correlation
+            findings_to_insert: List[Finding] = []
 
+            if slither_result.status in ("SUCCESS", "NO_FINDINGS"):
+                for nf in slither_result.findings:
+                    f = Finding(
+                        analysis_id=analysis_id,
+                        contract_id=analysis.contract_id,
+                        user_id=analysis.user_id,
+                        title=nf.title,
+                        vulnerability_type=nf.vulnerability_category,
+                        severity=nf.severity,
+                        description=nf.description,
+                        source_location=nf.file_path or file_name,
+                        line_start=nf.line_start,
+                        line_end=nf.line_end,
+                        evidence=f"Slither detector: {nf.detector_id} (Confidence: {nf.confidence})",
+                        recommendation=nf.recommendation,
+                        confidence=0.95 if nf.confidence == "High" else (0.8 if nf.confidence == "Medium" else 0.5),
+                        verification_status="needs_review",
+                        detector_id=nf.detector_id,
+                        analyzer="Slither",
+                        affected_contract=nf.affected_contract,
+                        affected_function=nf.affected_function,
+                        source_mapping=nf.source_mapping
+                    )
+                    findings_to_insert.append(f)
+
+                analysis.status = "completed"
+                analysis.completed_at = get_utc_now()
+                if not findings_to_insert:
+                    analysis.summary = (
+                        "No supported vulnerabilities detected by the current analysis. "
+                        "Note: This does not prove the contract is secure or free of vulnerabilities outside the supported rule set."
+                    )
+                else:
+                    analysis.summary = f"Detected {len(findings_to_insert)} static vulnerability finding(s) via Slither."
+
+            elif slither_result.status == "TOOL_UNAVAILABLE":
+                # Fallback to structural AST heuristics
+                heuristic_findings = self._analyze_solidity_source(source, file_name, analysis_id)
+                findings_to_insert.extend(heuristic_findings)
+
+                analysis.status = "completed"
+                analysis.completed_at = get_utc_now()
+                if not findings_to_insert:
+                    analysis.summary = (
+                        "No supported vulnerabilities detected by structural heuristics. "
+                        "Note: This does not prove the contract is secure or free of vulnerabilities outside the supported rule set."
+                    )
+                else:
+                    analysis.summary = f"Detected {len(findings_to_insert)} potential vulnerability finding(s) via structural heuristics."
+
+            elif slither_result.status in ("COMPILATION_ERROR", "TIMEOUT"):
+                analysis.status = "failed"
+                analysis.completed_at = get_utc_now()
+                analysis.error_message = slither_result.error_message
+                analysis.summary = f"Analysis failed: {slither_result.error_message}"
+
+            # Deduplicate findings
+            seen_keys: Set[Tuple[str, str, Optional[int]]] = set()
             for f in findings_to_insert:
                 f.contract_id = analysis.contract_id
                 f.user_id = analysis.user_id
-                session.add(f)
+                key = (f.title, f.file_path, f.line_number)
+                if key not in seen_keys:
+                    seen_keys.add(key)
+                    session.add(f)
 
-            # Stage 4: Mark Complete and Record Analysis Outcome Summary
-            analysis.status = "completed"
-            analysis.completed_at = get_utc_now()
-            if not findings_to_insert:
-                analysis.summary = (
-                    "No supported vulnerabilities detected by the current analysis. "
-                    "Note: This does not prove the contract is secure or free of vulnerabilities outside the supported rule set."
-                )
-            else:
-                analysis.summary = f"Detected {len(findings_to_insert)} potential vulnerability finding(s)."
             await session.commit()
 
     def _analyze_solidity_source(self, source: str, file_name: str, analysis_id: str) -> List[Finding]:

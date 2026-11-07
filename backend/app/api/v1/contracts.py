@@ -1,4 +1,6 @@
-from typing import List
+import os
+import re
+from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -7,6 +9,7 @@ from app.security.auth import get_current_user, AuthenticatedUser
 from app.models.entities import Project, Contract
 from app.schemas.contract import ContractResponse
 from app.services.storage import storage_service
+from app.services.solidity_compiler import solidity_compiler
 
 router = APIRouter(prefix="/contracts", tags=["Contracts"])
 
@@ -23,6 +26,7 @@ async def upload_contract(
 ):
     """
     Uploads a Solidity contract file and attaches it to an authenticated user's project.
+    Validates file integrity, extension, pragma, and size limits.
     """
     # 1. Verify project ownership
     project_query = select(Project).where(
@@ -37,16 +41,22 @@ async def upload_contract(
             detail="Project not found or you lack permission to add contracts to it."
         )
 
-    # 2. Validate file name and extension
-    filename = file.filename or "Contract.sol"
-    if not filename.endswith(".sol"):
+    # 2. Prevent path traversal and validate file name and extension
+    raw_filename = file.filename or "Contract.sol"
+    filename = os.path.basename(raw_filename).strip()
+    if not filename.endswith(".sol") or ".." in filename or "/" in filename or "\\" in filename:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Only Solidity (.sol) source files are supported."
+            detail="Only valid Solidity (.sol) source files are supported."
         )
 
     # 3. Read and check file content size
     content_bytes = await file.read()
+    if len(content_bytes) == 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Uploaded contract file is empty."
+        )
     if len(content_bytes) > MAX_FILE_SIZE:
         raise HTTPException(
             status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
@@ -59,21 +69,33 @@ async def upload_contract(
     except UnicodeDecodeError:
         source_code = content_bytes.decode("latin-1", errors="replace")
 
-    # 4. Save to private storage (Supabase private bucket contracts or local fallback)
+    if not source_code.strip():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Contract source code is empty."
+        )
+
+    # 4. Check pragma and detect compiler version
+    detected_pragma = solidity_compiler.extract_pragma(source_code)
+    resolved_compiler = compiler_version
+    if detected_pragma:
+        resolved_compiler = solidity_compiler.resolve_version_from_pragma(detected_pragma)
+
+    # 5. Save to storage
     storage_path = await storage_service.save_contract_file(
         project_id, filename, content_bytes, user_id=current_user.user_id
     )
 
     clean_contract_name = filename.replace(".sol", "")
 
-    # 5. Create database record in PostgreSQL
+    # 6. Create database record in PostgreSQL / SQLite
     new_contract = Contract(
         project_id=project_id,
         user_id=current_user.user_id,
         contract_name=clean_contract_name,
         file_name=filename,
         storage_path=storage_path,
-        solidity_version=compiler_version,
+        solidity_version=resolved_compiler,
         source_code=source_code,
         source_size=len(content_bytes)
     )
@@ -165,3 +187,14 @@ async def list_contracts_for_project(
         )
         for c in contracts
     ]
+
+@router.get("/project/{project_id}", response_model=List[ContractResponse])
+async def list_contracts_for_project_path(
+    project_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: AuthenticatedUser = Depends(get_current_user)
+):
+    """
+    Path-based alias for listing contracts in a project.
+    """
+    return await list_contracts_for_project(project_id=project_id, db=db, current_user=current_user)

@@ -55,10 +55,16 @@ async def list_findings(
             description=f.description,
             file_path=f.file_path,
             line_number=f.line_number,
+            line_start=f.line_start,
+            line_end=f.line_end,
             verification_status=f.verification_status,
             attack_preconditions=f.attack_preconditions,
             remediation_guidance=f.remediation_guidance,
             historical_reference=f.historical_reference,
+            detector_id=f.detector_id,
+            analyzer=f.analyzer,
+            affected_contract=f.affected_contract,
+            affected_function=f.affected_function,
             created_at=f.created_at
         )
         for f in findings
@@ -99,10 +105,16 @@ async def get_finding(
         description=f.description,
         file_path=f.file_path,
         line_number=f.line_number,
+        line_start=f.line_start,
+        line_end=f.line_end,
         verification_status=f.verification_status,
         attack_preconditions=f.attack_preconditions,
         remediation_guidance=f.remediation_guidance,
         historical_reference=f.historical_reference,
+        detector_id=f.detector_id,
+        analyzer=f.analyzer,
+        affected_contract=f.affected_contract,
+        affected_function=f.affected_function,
         created_at=f.created_at
     )
 
@@ -146,10 +158,16 @@ async def update_finding_status(
         description=f.description,
         file_path=f.file_path,
         line_number=f.line_number,
+        line_start=f.line_start,
+        line_end=f.line_end,
         verification_status=f.verification_status,
         attack_preconditions=f.attack_preconditions,
         remediation_guidance=f.remediation_guidance,
         historical_reference=f.historical_reference,
+        detector_id=f.detector_id,
+        analyzer=f.analyzer,
+        affected_contract=f.affected_contract,
+        affected_function=f.affected_function,
         created_at=f.created_at
     )
 

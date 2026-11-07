@@ -58,10 +58,16 @@ export interface Finding {
   description: string;
   file_path: string;
   line_number?: number | null;
+  line_start?: number | null;
+  line_end?: number | null;
   verification_status: VerificationStatus;
   attack_preconditions?: string | null;
   remediation_guidance?: string | null;
   historical_reference?: string | null;
+  detector_id?: string | null;
+  analyzer?: string | null;
+  affected_contract?: string | null;
+  affected_function?: string | null;
   created_at: string;
 }
 
