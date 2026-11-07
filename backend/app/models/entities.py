@@ -214,6 +214,11 @@ class Finding(Base):
     _attack_preconditions: Optional[str] = None
     _remediation_guidance: Optional[str] = None
     _historical_reference: Optional[str] = None
+    _detector_id: Optional[str] = None
+    _analyzer: Optional[str] = "Slither"
+    _affected_contract: Optional[str] = None
+    _affected_function: Optional[str] = None
+    _source_mapping: Optional[dict] = None
 
     def __init__(self, **kwargs):
         # Support legacy / engine kwargs transparently
@@ -229,6 +234,16 @@ class Finding(Base):
             self._historical_reference = kwargs.pop("historical_reference")
         if "verification_status" in kwargs:
             self._verification_status = kwargs.pop("verification_status")
+        if "detector_id" in kwargs:
+            self._detector_id = kwargs.pop("detector_id")
+        if "analyzer" in kwargs:
+            self._analyzer = kwargs.pop("analyzer")
+        if "affected_contract" in kwargs:
+            self._affected_contract = kwargs.pop("affected_contract")
+        if "affected_function" in kwargs:
+            self._affected_function = kwargs.pop("affected_function")
+        if "source_mapping" in kwargs:
+            self._source_mapping = kwargs.pop("source_mapping")
         super().__init__(**kwargs)
 
     # Relationships
@@ -287,6 +302,57 @@ class Finding(Base):
     @historical_reference.setter
     def historical_reference(self, value: Optional[str]) -> None:
         self._historical_reference = value
+
+    @property
+    def detector_id(self) -> Optional[str]:
+        if self._detector_id:
+            return self._detector_id
+        if self.evidence and "Slither detector:" in self.evidence:
+            import re
+            m = re.search(r"Slither detector:\s*([a-zA-Z0-9_-]+)", self.evidence)
+            if m:
+                return m.group(1)
+        return None
+
+    @detector_id.setter
+    def detector_id(self, value: Optional[str]) -> None:
+        self._detector_id = value
+
+    @property
+    def analyzer(self) -> str:
+        if self._analyzer:
+            return self._analyzer
+        if self.evidence and "Slither" in self.evidence:
+            return "Slither"
+        return "Slither"
+
+    @analyzer.setter
+    def analyzer(self, value: str) -> None:
+        self._analyzer = value
+
+    @property
+    def affected_contract(self) -> Optional[str]:
+        return self._affected_contract
+
+    @affected_contract.setter
+    def affected_contract(self, value: Optional[str]) -> None:
+        self._affected_contract = value
+
+    @property
+    def affected_function(self) -> Optional[str]:
+        return self._affected_function
+
+    @affected_function.setter
+    def affected_function(self, value: Optional[str]) -> None:
+        self._affected_function = value
+
+    @property
+    def source_mapping(self) -> Optional[dict]:
+        return self._source_mapping
+
+    @source_mapping.setter
+    def source_mapping(self, value: Optional[dict]) -> None:
+        self._source_mapping = value
 
 
 class ExploitIncident(Base):

@@ -14,10 +14,16 @@ class FindingResponse(BaseModel):
     description: str
     file_path: str
     line_number: Optional[int] = None
+    line_start: Optional[int] = None
+    line_end: Optional[int] = None
     verification_status: str
     attack_preconditions: Optional[str] = None
     remediation_guidance: Optional[str] = None
     historical_reference: Optional[str] = None
+    detector_id: Optional[str] = None
+    analyzer: Optional[str] = "Slither"
+    affected_contract: Optional[str] = None
+    affected_function: Optional[str] = None
     created_at: datetime
 
     model_config = {"from_attributes": True}

@@ -78,7 +78,7 @@ export default function AnalysesPage() {
                       {`Analysis-${a.id.slice(0, 8)}.sol`}
                     </span>
                     <div className="text-[11px] text-er-text-secondary font-mono">
-                      Target version: 0.8.20 • AST Analyzed
+                      Slither Static Analysis • {a.analysis_type}
                     </div>
                   </div>
 
@@ -87,7 +87,7 @@ export default function AnalysesPage() {
                       {a.status}
                     </Badge>
                     <Link
-                      href="/workspace"
+                      href={`/workspace?analysisId=${a.id}&contractId=${a.contract_id}`}
                       className="p-1.5 border border-er-border bg-er-surface rounded-er-sm hover:bg-er-accent transition-colors shadow-er-sm"
                     >
                       <ArrowRight className="w-3.5 h-3.5" />

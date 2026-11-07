@@ -103,7 +103,7 @@ export default function FindingsPage() {
                       </span>
                     </div>
                     <div className="text-xs font-mono text-er-text-secondary">
-                      Line {f.line_number || "N/A"} • Rule: AST_REENTRANCY_CEI
+                      Line {f.line_number || "N/A"} • {f.detector_id ? `Slither: ${f.detector_id}` : f.vulnerability_type} • {f.file_path || "Contract.sol"}
                     </div>
                   </div>
 
