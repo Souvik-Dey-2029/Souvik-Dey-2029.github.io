@@ -1,34 +1,3 @@
-# SHOUVIK DEY
-### CORE DEVELOPER — EXPLOITREPLAY
-
-**Shouvik Dey** is the **Core Developer and Lead Software Architect** of ExploitReplay, responsible for the end-to-end design, implementation, engineering execution, testing, and production hardening of the entire platform across the frontend, backend, security intelligence engines, and data layer.
-
-#### End-to-End Engineering Ownership & Contributions
-- **Full-Stack System Architecture & Direction**: Designed the monolithic repository structure, asynchronous API contracts, zero-trust security boundaries, and modular micro-layer architecture uniting static analysis, graph theory, historical exploit intelligence, and interactive visualization.
-- **Frontend Architecture & UX Engineering**: Architected the Next.js 16 (App Router with Turbopack), React 19, and Tailwind CSS frontend. Built the custom neo-brutalist design system, responsive `AppShell`, multi-panel workspace layouts, Monaco Solidity editor integration, and real-time telemetry panels.
-- **Visual Security Explorer (VSE)**: Conceived and engineered the complete Visual Security Explorer module—transforming static security warnings into an interactive React Flow graph with semantic node clustering, hierarchical edge routing, collapsible file navigation, line-targeted source code viewing, and finding review state machines.
-- **Advanced Smart Contract Security Intelligence Engine**: Designed and implemented the multi-layer security analysis engine from the ground up:
-  - Multi-file Solidity compiler and semantic AST extractor (`compiler_ast.py`) resolving cross-file relative imports, inheritance hierarchies, and modifier semantics.
-  - Control-Flow Graph (CFG) basic block sequence engine (`cfg_engine.py`) detecting Checks-Effects-Interactions (CEI) violations and state mutations post-external calls.
-  - Source-to-sink data-flow taint propagation engine (`taint_engine.py`) tracing untrusted user calldata to sensitive execution sinks.
-  - Pluggable 11-family vulnerability detector framework covering 17 specialized detectors with paired positive and negative Solidity test fixtures.
-  - Multi-dimensional evidence-based risk scoring algorithm evaluating severity, confidence, exploitability, reachability, and economic impact.
-  - Attack-path synthesizer correlating findings into ordered exploit sequences with strict evidence classification (`STATIC_EVIDENCE`, `STATIC_INFERRED`, `POTENTIAL`, `DYNAMICALLY_REPRODUCED`, `INCONCLUSIVE`).
-  - Pluggable adapters for symbolic execution (Mythril/Halmos) and dynamic fuzzing (Foundry Forge) with transparent status reporting.
-- **Backend Architecture & REST API Development**: Engineered the asynchronous FastAPI backend, implementing 25+ REST endpoints across project ingestion, ZIP extraction, analysis dispatch, graph serialization, attack path generation, and finding audit lifecycles.
-- **Persistence, Database Modeling & Multi-User Isolation**: Designed the SQLAlchemy 2.0 async database layer, platform-independent GUID/UUID abstraction, Supabase PostgreSQL schema, and local SQLite automatic fallback. Enforced strict project ownership and multi-tenant data isolation.
-- **Application Security & Hardening**: Implemented Supabase JWT cryptographic authentication (`sub` claim validation), privacy-hardened source-code retrieval with recursive URL decoding and path-traversal prevention, and ZIP-slip archive extraction defenses.
-- **Monetization & Entitlement Lifecycle**: Engineered the complete 3-tier PayPal Orders v2 integration (Basic Scan, Advanced Investigation, Full Validation) with webhook idempotency, cryptographic signature verification, and zero-cost local test checkout in **Payment Demonstration Mode**.
-- **Quality Assurance & Verification**: Built the automated test suite of 118 unit, integration, and regression tests, positive/negative detector fixtures, and browser-driven end-to-end verification workflows.
-
-#### Team Member Acknowledgements
-ExploitReplay has also benefited from focused contributions by teammates during specific project milestones:
-- **Samrat Chatterjee** (`@samrat9474457`): Contributed the initial prototype Slither integration branch (PR #4).
-- **Snehasis Chakraborty** (`@csnehasis2`): Assisted with patch verification test helpers (PR #3).
-- **Partha** (`@atomic.here007`): Collaborated on initial live Supabase PostgreSQL schema configuration.
-
----
-
 # ExploitReplay
 ### Historical Exploit Intelligence & Security Regression Platform for Solidity Smart Contracts
 
@@ -47,18 +16,20 @@ ExploitReplay has also benefited from focused contributions by teammates during 
 ## Table of Contents
 1. [Product Overview](#1-product-overview)
 2. [Key Capabilities & Feature Matrix](#2-key-capabilities--feature-matrix)
-3. [System Architecture](#3-system-architecture)
-4. [Multi-Layer Security Analysis Engine](#4-multi-layer-security-analysis-engine)
-5. [Vulnerability Detector Framework (Families A–K)](#5-vulnerability-detector-framework-families-ak)
-6. [Evidence-Based Risk Scoring](#6-evidence-based-risk-scoring)
-7. [Visual Security Explorer (VSE)](#7-visual-security-explorer-vse)
-8. [Installation & Local Setup](#8-installation--local-setup)
-9. [REST API Documentation](#9-rest-api-documentation)
-10. [Testing & Quality Assurance](#10-testing--quality-assurance)
-11. [Visual Tour & Demonstration](#11-visual-tour--demonstration)
-12. [Repository Layout](#12-repository-layout)
-13. [Limitations & Roadmap](#13-limitations--roadmap)
-14. [License](#14-license)
+3. [Developer Attribution](#developer-attribution)
+4. [System Architecture](#3-system-architecture)
+5. [Multi-Layer Security Analysis Engine](#4-multi-layer-security-analysis-engine)
+6. [Vulnerability Detector Framework (Families A–K)](#5-vulnerability-detector-framework-families-ak)
+7. [Evidence-Based Risk Scoring](#6-evidence-based-risk-scoring)
+8. [Visual Security Explorer (VSE)](#7-visual-security-explorer-vse)
+9. [Installation & Local Setup](#8-installation--local-setup)
+10. [REST API Documentation](#9-rest-api-documentation)
+11. [Testing & Quality Assurance](#10-testing--quality-assurance)
+12. [Visual Tour & Demonstration](#11-visual-tour--demonstration)
+13. [Repository Layout](#12-repository-layout)
+14. [Limitations & Roadmap](#13-limitations--roadmap)
+15. [Contributors & Acknowledgments](#14-contributors--acknowledgments)
+16. [License](#15-license)
 
 ---
 
@@ -102,6 +73,14 @@ ExploitReplay solves these problems by providing:
 | **Symbolic Execution Adapter** | ⚠️ *Adapter Ready* | Pluggable Mythril/Halmos adapter; transparently reports `NOT_CONFIGURED` when host solver binaries are absent. |
 | **Dynamic Fuzzing Adapter** | ⚠️ *Adapter Ready* | Automated Foundry invariant test generator; reports `INCONCLUSIVE` when local forge execution is unconfigured. |
 | **Gemini AI Security Explainer** | 🔄 *Optional* | Contextual AI reasoning and remediation drafting enabled when `GEMINI_API_KEY` is supplied; gracefully degrades if absent. |
+
+---
+
+### Developer Attribution
+
+**Core Developer — Souvik Dey**
+
+*Full-Stack Engineering, System Architecture, Frontend & UI/UX Development, Backend Engineering, REST API Development, Solidity Security Analysis, Vulnerability Detection, AST & Graph Engine Development, Attack-Path Intelligence, Database & API Integration, Authentication & Security, Testing, Debugging, and Production Engineering.*
 
 ---
 
@@ -535,8 +514,18 @@ ExploitReplay/
 
 ---
 
-## 14. License
+## 14. Contributors & Acknowledgments
+
+ExploitReplay is maintained by the core team with specialized contributions across milestone implementations:
+- **Souvik Dey** (`@Souvik-Dey-2029`): Core Developer & Lead Software Architect.
+- **Samrat Chatterjee** (`@samrat9474457`): Initial prototype Slither integration branch (PR #4).
+- **Snehasis Chakraborty** (`@csnehasis2`): Patch verification test helpers (PR #3).
+- **Partha** (`@atomic.here007`): Initial Supabase PostgreSQL schema configuration.
+
+---
+
+## 15. License
 
 Distributed under the **MIT License**. See `LICENSE` for more information.
 
-Copyright © 2026 ExploitReplay Team. Designed and developed by **Shouvik Dey**.
+Copyright © 2026 ExploitReplay Team. Designed and developed by **Souvik Dey**.
