@@ -397,35 +397,35 @@ ExploitReplay maintains continuous automated test coverage across the full stack
 
 ### 1. Main Dashboard & Workspace
 The central hub displaying user projects, analysis history, security risk metrics, and quick actions.
-![Main Dashboard](docs/screenshots/01_initial_landing.png)
+![Main Dashboard](https://raw.githubusercontent.com/The-Lazy-Four/ExploitReplay/docs/comprehensive-readme-and-attribution/docs/screenshots/01_initial_landing.png)
 
 ### 2. Multi-File Project Ingestion
 Support for drag-and-drop ZIP archives and individual contract uploads with client-side validation.
-![Upload Modal](docs/screenshots/02_upload_modal.png)
+![Upload Modal](https://raw.githubusercontent.com/The-Lazy-Four/ExploitReplay/docs/comprehensive-readme-and-attribution/docs/screenshots/02_upload_modal.png)
 
 ### 3. Multi-Contract Source Paste
 Allows direct pasting and naming of multiple interrelated Solidity source files.
-![Paste Contracts](docs/screenshots/03_paste_contracts.png)
+![Paste Contracts](https://raw.githubusercontent.com/The-Lazy-Four/ExploitReplay/docs/comprehensive-readme-and-attribution/docs/screenshots/03_paste_contracts.png)
 
 ### 4. Interactive Security Graph Topology
 Visual representation of contracts, functions, state variables, and vulnerability edges powered by React Flow.
-![Graph Topology](docs/screenshots/04_graph_rendered.png)
+![Graph Topology](https://raw.githubusercontent.com/The-Lazy-Four/ExploitReplay/docs/comprehensive-readme-and-attribution/docs/screenshots/04_graph_rendered.png)
 
 ### 5. Node-Selected Context Inspector
 Selecting any node opens a context drawer displaying functions, state reads/writes, modifiers, and findings.
-![Context Inspector](docs/screenshots/05_node_selected_inspector.png)
+![Context Inspector](https://raw.githubusercontent.com/The-Lazy-Four/ExploitReplay/docs/comprehensive-readme-and-attribution/docs/screenshots/05_node_selected_inspector.png)
 
 ### 6. Line-Targeted Source Code Viewer
 Directly inspects the underlying source code focused on the exact vulnerable line.
-![Source Viewer](docs/screenshots/06_source_viewer.png)
+![Source Viewer](https://raw.githubusercontent.com/The-Lazy-Four/ExploitReplay/docs/comprehensive-readme-and-attribution/docs/screenshots/06_source_viewer.png)
 
 ### 7. Synthesized Attack Paths
 Chronological, evidence-backed exploit sequences detailing attacker interactions and state mutations.
-![Attack Paths](docs/screenshots/07_attack_paths_tab.png)
+![Attack Paths](https://raw.githubusercontent.com/The-Lazy-Four/ExploitReplay/docs/comprehensive-readme-and-attribution/docs/screenshots/07_attack_paths_tab.png)
 
 ### 8. Durable Audit Finding Review Status
 Auditors can transition findings through review stages (`OPEN` $\to$ `UNDER_REVIEW` $\to$ `FIXED_PENDING_VERIFICATION`).
-![Review Status](docs/screenshots/08_status_updated.png)
+![Review Status](https://raw.githubusercontent.com/The-Lazy-Four/ExploitReplay/docs/comprehensive-readme-and-attribution/docs/screenshots/08_status_updated.png)
 
 ---
 
@@ -488,7 +488,6 @@ ExploitReplay/
 │   └── package.json                  # Next.js 16 & dependencies
 │
 ├── docs/
-│   ├── screenshots/                  # Verified application screenshots
 │   ├── api-contract.md               # API schema specification
 │   └── architecture.md               # Architecture details
 │
