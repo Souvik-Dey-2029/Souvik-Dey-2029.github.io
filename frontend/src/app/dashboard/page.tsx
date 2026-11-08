@@ -102,11 +102,11 @@ export default function DashboardPage() {
                   <FolderGit2 className="w-5 h-5 text-er-text" />
                 </div>
                 <div className="text-4xl font-display font-black text-er-text">
-                  <AnimatedNumber value={projects.length || 2} />
+                  <AnimatedNumber value={projects.length} />
                 </div>
                 <div className="flex items-center gap-1 text-[11px] font-mono font-semibold text-er-accent-dark">
                   <TrendingUp className="w-3.5 h-3.5" />
-                  <span>+1 this week</span>
+                  <span>{projects.length > 0 ? `${projects.length} configured` : "No projects"}</span>
                 </div>
               </div>
 
@@ -117,10 +117,10 @@ export default function DashboardPage() {
                   <Activity className="w-5 h-5 text-er-text" />
                 </div>
                 <div className="text-4xl font-display font-black text-er-text">
-                  <AnimatedNumber value={analyses.length || 7} />
+                  <AnimatedNumber value={analyses.length} />
                 </div>
                 <div className="text-[11px] font-mono font-semibold text-er-text-secondary">
-                  ✓ {analyses.filter((a) => a.status === "completed").length || 3} completed
+                  ✓ {analyses.filter((a) => a.status === "completed").length} completed
                 </div>
               </div>
 
@@ -131,10 +131,10 @@ export default function DashboardPage() {
                   <AlertTriangle className="w-5 h-5 text-er-danger" />
                 </div>
                 <div className="text-4xl font-display font-black text-er-danger">
-                  <AnimatedNumber value={criticalHighCount || 2} />
+                  <AnimatedNumber value={criticalHighCount} />
                 </div>
                 <div className="text-[11px] font-mono font-bold text-er-danger flex items-center gap-1">
-                  <span>→ Requires immediate action</span>
+                  <span>{criticalHighCount > 0 ? "→ Requires immediate action" : "Zero high/critical risks"}</span>
                 </div>
               </div>
 
@@ -179,22 +179,19 @@ export default function DashboardPage() {
                 >
                   <div className="space-y-0.5">
                     <Link
-                      href={`/workspace`}
+                      href={`/workspace?analysisId=${analysis.id}&contractId=${analysis.contract_id}`}
                       className="text-xs font-mono font-bold text-er-text hover:text-er-accent-dark transition-colors"
                     >
-                      {`Analysis-${analysis.id.slice(0, 8)}.sol`}
+                      {analysis.summary ? analysis.summary.slice(0, 40) : `Analysis-${analysis.id.slice(0, 8)}`}
                     </Link>
                     <div className="text-[11px] text-er-text-secondary font-mono">
-                      Reentrancy • 92% historical match
+                      {analysis.analysis_type} • Status: {analysis.status}
                     </div>
                   </div>
                   <div className="flex items-center gap-3">
                     <Badge variant={analysis.status === "completed" ? "high" : "medium"}>
                       {analysis.status}
                     </Badge>
-                    <span className="text-[11px] font-mono text-er-text-secondary">
-                      2 min ago
-                    </span>
                   </div>
                 </div>
               ))}
@@ -216,7 +213,7 @@ export default function DashboardPage() {
               <div className="relative w-36 h-36 rounded-full border-4 border-er-border flex items-center justify-center bg-er-surface-alt shadow-er-sm">
                 <div className="text-center">
                   <div className="text-3xl font-display font-black text-er-text">
-                    <AnimatedNumber value={findings.length || 7} />
+                    <AnimatedNumber value={findings.length} />
                   </div>
                   <div className="text-[10px] font-mono font-bold uppercase text-er-text-secondary">
                     Findings
@@ -231,28 +228,28 @@ export default function DashboardPage() {
                   <span className="w-2.5 h-2.5 rounded-full bg-er-danger border border-er-border" />
                   <span>Critical</span>
                 </span>
-                <span>2</span>
+                <span>{findings.filter((f) => f.severity === "critical").length}</span>
               </div>
               <div className="flex justify-between items-center">
                 <span className="flex items-center gap-2">
                   <span className="w-2.5 h-2.5 rounded-full bg-er-danger/80 border border-er-border" />
                   <span>High</span>
                 </span>
-                <span>0</span>
+                <span>{findings.filter((f) => f.severity === "high").length}</span>
               </div>
               <div className="flex justify-between items-center">
                 <span className="flex items-center gap-2">
                   <span className="w-2.5 h-2.5 rounded-full bg-er-warning border border-er-border" />
                   <span>Medium</span>
                 </span>
-                <span>3</span>
+                <span>{findings.filter((f) => f.severity === "medium").length}</span>
               </div>
               <div className="flex justify-between items-center">
                 <span className="flex items-center gap-2">
                   <span className="w-2.5 h-2.5 rounded-full bg-er-accent border border-er-border" />
                   <span>Low</span>
                 </span>
-                <span>2</span>
+                <span>{findings.filter((f) => f.severity === "low").length}</span>
               </div>
             </div>
           </div>

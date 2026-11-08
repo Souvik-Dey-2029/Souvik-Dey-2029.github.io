@@ -19,10 +19,7 @@ export default function AnalysesPage() {
         const res = await getAnalyses();
         setAnalyses(res || []);
       } catch (e) {
-        setAnalyses([
-          { id: "1", contract_name: "VaultRouter.sol", status: "completed", created_at: "2026-03-21" } as any,
-          { id: "2", contract_name: "LendingPool.sol", status: "completed", created_at: "2026-03-20" } as any,
-        ]);
+        setAnalyses([]);
       } finally {
         setLoading(false);
       }
