@@ -19,6 +19,11 @@ import {
   Sparkles,
   Layers,
   Code2,
+  Activity,
+  Gauge,
+  Terminal,
+  CheckCircle2,
+  AlertTriangle,
 } from 'lucide-react';
 
 import SecurityGraphView from '@/components/visual_explorer/SecurityGraphView';
@@ -63,7 +68,7 @@ function VisualExplorerContent() {
   const [attackPaths, setAttackPaths] = useState<AttackPathData[]>([]);
 
   // Workspace layout and view states
-  const [activeCenterView, setActiveCenterView] = useState<'graph' | 'attack_paths' | 'source_viewer'>('graph');
+  const [activeCenterView, setActiveCenterView] = useState<'graph' | 'attack_paths' | 'source_viewer' | 'telemetry'>('graph');
   const [selectedNode, setSelectedNode] = useState<GraphNodeData | null>(null);
   const [selectedFinding, setSelectedFinding] = useState<FindingData | null>(null);
   const [selectedFilePath, setSelectedFilePath] = useState<string | null>(null);
@@ -295,6 +300,18 @@ function VisualExplorerContent() {
                   <span>Attack Paths ({attackPaths.length})</span>
                 </button>
 
+                <button
+                  onClick={() => setActiveCenterView('telemetry')}
+                  className={`px-3 py-1 rounded-er-sm text-xs font-mono font-bold uppercase transition-colors flex items-center gap-1.5 ${
+                    activeCenterView === 'telemetry'
+                      ? 'bg-er-surface text-er-text border border-er-border shadow-xs'
+                      : 'text-er-text-secondary hover:text-er-text'
+                  }`}
+                >
+                  <Activity className="w-3.5 h-3.5" />
+                  <span>Engine Telemetry {summary?.risk_score ? `(${summary.risk_score.overall_score}/100)` : ''}</span>
+                </button>
+
                 {activeCenterView === 'source_viewer' && (
                   <div className="flex items-center gap-1.5 px-3 py-1 rounded-er-sm bg-er-surface border border-er-border text-xs font-mono font-bold text-er-text">
                     <FileCode className="w-3.5 h-3.5 text-er-accent-dark" />
@@ -430,6 +447,157 @@ function VisualExplorerContent() {
                       No attack paths generated for current findings.
                     </div>
                   )}
+                </div>
+              )}
+
+              {activeCenterView === 'telemetry' && (
+                <div className="p-6 overflow-y-auto h-full space-y-6">
+                  <div className="flex items-center justify-between border-b border-er-border pb-3">
+                    <div>
+                      <h2 className="font-mono text-sm font-bold uppercase text-er-text">Security Intelligence Telemetry</h2>
+                      <p className="text-xs font-mono text-er-text-secondary">
+                        Multi-layer pipeline stages, evidence-based risk scoring, and detector coverage matrix.
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => setActiveCenterView('graph')}
+                      className="neo-btn bg-er-surface-alt border border-er-border text-xs px-3 py-1 font-bold flex items-center gap-1"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" />
+                      <span>Return to Graph</span>
+                    </button>
+                  </div>
+
+                  {/* 1. Evidence-Based Risk Score Breakdown */}
+                  {summary?.risk_score ? (
+                    <div className="border-2 border-er-border rounded-er-md bg-er-surface p-5 shadow-er-sm space-y-4">
+                      <div className="flex items-center justify-between border-b border-er-border/30 pb-3">
+                        <div className="flex items-center gap-2">
+                          <Gauge className="w-5 h-5 text-er-accent-dark" />
+                          <h3 className="font-mono text-sm font-bold uppercase text-er-text">
+                            Evidence-Based Multi-Dimensional Risk Score
+                          </h3>
+                        </div>
+                        <span className={`px-2.5 py-1 rounded text-xs font-mono font-bold uppercase ${
+                          summary.risk_score.risk_level === 'CRITICAL'
+                            ? 'bg-[#E5483F] text-white'
+                            : summary.risk_score.risk_level === 'HIGH'
+                            ? 'bg-[#F08A35] text-white'
+                            : summary.risk_score.risk_level === 'MEDIUM'
+                            ? 'bg-[#E7B93F] text-black'
+                            : 'bg-[#5B91D1] text-white'
+                        }`}>
+                          {summary.risk_score.risk_level} ({summary.risk_score.overall_score}/100)
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+                        <div className="p-3 bg-er-surface-alt border border-er-border rounded-er-sm">
+                          <span className="text-[10px] font-mono font-bold uppercase text-er-text-secondary block">Severity</span>
+                          <span className="text-base font-mono font-bold text-er-text">{summary.risk_score.severity_score}/100</span>
+                        </div>
+                        <div className="p-3 bg-er-surface-alt border border-er-border rounded-er-sm">
+                          <span className="text-[10px] font-mono font-bold uppercase text-er-text-secondary block">Exploitability</span>
+                          <span className="text-base font-mono font-bold text-er-text">{summary.risk_score.exploitability_score}/100</span>
+                        </div>
+                        <div className="p-3 bg-er-surface-alt border border-er-border rounded-er-sm">
+                          <span className="text-[10px] font-mono font-bold uppercase text-er-text-secondary block">Reachability</span>
+                          <span className="text-base font-mono font-bold text-er-text">{summary.risk_score.reachability_score}/100</span>
+                        </div>
+                        <div className="p-3 bg-er-surface-alt border border-er-border rounded-er-sm">
+                          <span className="text-[10px] font-mono font-bold uppercase text-er-text-secondary block">Confidence</span>
+                          <span className="text-base font-mono font-bold text-er-text">{summary.risk_score.confidence_score}/100</span>
+                        </div>
+                        <div className="p-3 bg-er-surface-alt border border-er-border rounded-er-sm">
+                          <span className="text-[10px] font-mono font-bold uppercase text-er-text-secondary block">Economic Impact</span>
+                          <span className="text-base font-mono font-bold text-er-text">{summary.risk_score.impact_score}/100</span>
+                        </div>
+                      </div>
+
+                      <div className="p-3 bg-er-surface-alt rounded-er-sm border border-er-border text-xs font-mono text-er-text">
+                        <span className="font-bold uppercase text-er-text-secondary block mb-1">Scoring Rationale</span>
+                        {summary.risk_score.rationale}
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {/* 2. Master Analysis Pipeline Stages */}
+                  <div className="border-2 border-er-border rounded-er-md bg-er-surface p-5 shadow-er-sm space-y-4">
+                    <div className="flex items-center gap-2 border-b border-er-border/30 pb-3">
+                      <Terminal className="w-5 h-5 text-er-accent-dark" />
+                      <h3 className="font-mono text-sm font-bold uppercase text-er-text">
+                        Pipeline Stages Telemetry
+                      </h3>
+                    </div>
+
+                    {summary?.pipeline_stages && summary.pipeline_stages.length > 0 ? (
+                      <div className="space-y-2">
+                        {summary.pipeline_stages.map((st, i) => (
+                          <div key={i} className="flex flex-col sm:flex-row sm:items-center justify-between p-3 bg-er-surface-alt rounded-er-sm border border-er-border gap-2">
+                            <div className="flex items-center gap-2">
+                              {st.status === 'COMPLETED' ? (
+                                <CheckCircle2 className="w-4 h-4 text-[#2E7D32] shrink-0" />
+                              ) : st.status === 'COMPLETED_WITH_WARNINGS' ? (
+                                <AlertTriangle className="w-4 h-4 text-[#F08A35] shrink-0" />
+                              ) : (
+                                <Activity className="w-4 h-4 text-er-text-secondary shrink-0" />
+                              )}
+                              <div>
+                                <span className="font-mono text-xs font-bold text-er-text uppercase">{st.stage_name.replace(/_/g, ' ')}</span>
+                                <p className="text-[11px] font-mono text-er-text-secondary">{st.message}</p>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-3 shrink-0">
+                              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-er-surface border border-er-border text-er-text">
+                                {st.duration_ms} ms
+                              </span>
+                              <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded uppercase ${
+                                st.status === 'COMPLETED'
+                                  ? 'bg-[#2E7D32]/10 text-[#2E7D32] border border-[#2E7D32]/30'
+                                  : st.status === 'COMPLETED_WITH_WARNINGS'
+                                  ? 'bg-[#F08A35]/10 text-[#F08A35] border border-[#F08A35]/30'
+                                  : 'bg-er-surface text-er-text-secondary border border-er-border'
+                              }`}>
+                                {st.status}
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-xs font-mono text-er-text-secondary">
+                        Pipeline telemetry will be recorded upon the next project analysis execution.
+                      </p>
+                    )}
+                  </div>
+
+                  {/* 3. Vulnerability Detector Families */}
+                  <div className="border-2 border-er-border rounded-er-md bg-er-surface p-5 shadow-er-sm space-y-4">
+                    <h3 className="font-mono text-sm font-bold uppercase text-er-text">
+                      Detector Family Coverage (Families A – K)
+                    </h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
+                      {[
+                        { family: 'Family A', title: 'Reentrancy', dets: 'CEI Violation, Read-Only Reentrancy' },
+                        { family: 'Family B', title: 'Access Control', dets: 'Unprotected Privileged, tx.origin, Initializer' },
+                        { family: 'Family C', title: 'Numeric Safety', dets: 'Division by Zero, Precision Loss Order' },
+                        { family: 'Family D', title: 'Low-Level Calls', dets: 'Unchecked Return Values, Arbitrary Delegatecall' },
+                        { family: 'Family E', title: 'Oracle Manipulation', dets: 'Stale Data/Timestamp, Spot Price Manipulation' },
+                        { family: 'Family F', title: 'Denial of Service', dets: 'Push Payment Reversion, Unbounded Gas Loop' },
+                        { family: 'Family G', title: 'DeFi Logic', dets: 'Missing Slippage Protection, Fee-on-Transfer' },
+                        { family: 'Family H', title: 'Token Integration', dets: 'Unchecked ERC-20 Transfer Return' },
+                        { family: 'Family I', title: 'Signatures & Crypto', dets: 'Signature Replay Nonce, ecrecover Zero-Address' },
+                        { family: 'Family J', title: 'Upgradeability', dets: 'Missing Upgradeable Storage Gap' },
+                        { family: 'Family K', title: 'Solidity Quirks', dets: 'Weak Randomness, Zero Address Setter Validation' },
+                      ].map((item, idx) => (
+                        <div key={idx} className="p-3 bg-er-surface-alt border border-er-border rounded-er-sm space-y-1">
+                          <span className="text-[10px] font-mono font-bold text-er-accent-dark uppercase block">{item.family}</span>
+                          <span className="font-mono text-xs font-bold text-er-text block">{item.title}</span>
+                          <p className="text-[11px] font-mono text-er-text-secondary">{item.dets}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
                 </div>
               )}
 

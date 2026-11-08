@@ -7,6 +7,7 @@ durably persisted in the database with strict authentication and project ownersh
 """
 
 import os
+import uuid
 import shutil
 import tempfile
 from typing import List, Dict, Any, Optional
@@ -31,6 +32,8 @@ from app.services.ingestion_manager import IngestionManager, IngestionSecurityEr
 from app.services.slither_runner import SlitherIntegrationService
 from app.services.solidity_ast import SolidityCodeIntelligence
 from app.services.graph_engine import GraphEngine
+from app.services.security_engine.orchestrator import SecurityAnalysisOrchestrator
+from app.services.security_engine.detector_registry import DetectorRegistry
 
 router = APIRouter(prefix="/visual-analysis", tags=["Visual Security Explorer"])
 
@@ -265,132 +268,61 @@ async def trigger_visual_analysis(
     # 1. Dependency Resolution
     dep_info = IngestionManager.resolve_dependencies(files)
 
-    # 2. Slither & AST Static Analysis
-    all_findings_dicts = []
-    slither_service = SlitherIntegrationService()
-    code_intel = SolidityCodeIntelligence()
+    # 2. Master Security Analysis Orchestrator (Multi-layer AST, Slither, Detectors, CFG, Taint, Risk, Attack Paths)
+    orch_result = SecurityAnalysisOrchestrator.execute_analysis(files, dep_info)
 
-    with tempfile.TemporaryDirectory() as work_dir:
-        # Write files preserving relative hierarchy
-        for f in files:
-            dest = os.path.join(work_dir, f["relative_path"])
-            os.makedirs(os.path.dirname(dest), exist_ok=True)
-            with open(dest, "w", encoding="utf-8") as out:
-                out.write(f["source_code"])
+    # Map file paths to contract IDs
+    file_to_contract_id = {c.storage_path: c.id for c in contracts}
+    for c in contracts:
+        file_to_contract_id[c.file_name] = c.id
 
-        # Run Slither across project files
+    # 3. Persist Findings to Database
+    for fd in orch_result.findings:
+        raw_id = fd.get("id", "")
         try:
-            for f in files:
-                slither_res = slither_service.analyze_source(
-                    f["source_code"],
-                    filename=f["relative_path"],
-                    compiler_version="0.8.20",
-                    target_dir=work_dir
-                )
-                if slither_res and slither_res.findings:
-                    for nf in slither_res.findings:
-                        all_findings_dicts.append({
-                            "id": generate_uuid(),
-                            "title": nf.title,
-                            "vulnerability_type": nf.vulnerability_type,
-                            "severity": nf.severity,
-                            "description": nf.description,
-                            "source_location": nf.source_location,
-                            "line_start": nf.line_start,
-                            "line_end": nf.line_end,
-                            "evidence": nf.evidence,
-                            "recommendation": nf.recommendation,
-                            "confidence": nf.confidence,
-                            "contract_name": nf.affected_contract,
-                            "function_name": nf.affected_function,
-                            "file_path": f["relative_path"],
-                            "contract_id": f["id"],
-                            "detector_id": nf.detector_id,
-                            "analyzer": "Slither"
-                        })
-        except Exception:
-            pass
+            finding_id = str(uuid.UUID(raw_id))
+        except (ValueError, TypeError, AttributeError):
+            finding_id = generate_uuid()
+            fd["id"] = finding_id
 
-        # Also inspect structural CEI and dangerous operations
-        for f in files:
-            structures = code_intel.parse(f["source_code"])
-            for contract in structures:
-                for func in contract.functions:
-                    if func.cei_violation:
-                        all_findings_dicts.append({
-                            "id": generate_uuid(),
-                            "title": f"Reentrancy CEI Violation in {contract.name}.{func.name}()",
-                            "vulnerability_type": "reentrancy",
-                            "severity": "high",
-                            "description": f"State variables modified after external interaction in function {func.name}",
-                            "source_location": f"{f['relative_path']}:{func.start_line}",
-                            "line_start": func.start_line,
-                            "line_end": func.end_line,
-                            "evidence": "State writes detected after low-level external call without reentrancy guard.",
-                            "recommendation": "Adopt Checks-Effects-Interactions (CEI) pattern or use OpenZeppelin ReentrancyGuard.",
-                            "confidence": 0.95,
-                            "contract_name": contract.name,
-                            "function_name": func.name,
-                            "file_path": f["relative_path"],
-                            "contract_id": f["id"],
-                            "detector_id": "cei-violation",
-                            "analyzer": "StructuralIntelligence"
-                        })
-                    for op in func.dangerous_ops:
-                        all_findings_dicts.append({
-                            "id": generate_uuid(),
-                            "title": f"Dangerous Opcode {op.op_type} in {contract.name}.{func.name}()",
-                            "vulnerability_type": "access_control" if op.op_type == "selfdestruct" else "tx_origin",
-                            "severity": "critical" if op.op_type == "selfdestruct" else "medium",
-                            "description": f"Potentially unprotected dangerous operation {op.op_type} on line {op.line_number}",
-                            "source_location": f"{f['relative_path']}:{op.line_number}",
-                            "line_start": op.line_number,
-                            "line_end": op.line_number,
-                            "evidence": op.raw_statement,
-                            "recommendation": "Restrict execution with access control modifier or remove deprecated opcode.",
-                            "confidence": 0.9,
-                            "contract_name": contract.name,
-                            "function_name": func.name,
-                            "file_path": f["relative_path"],
-                            "contract_id": f["id"],
-                            "detector_id": f"dangerous-op-{op.op_type}",
-                            "analyzer": "StructuralIntelligence"
-                        })
+        c_id = None
+        if fd.get("file_path") and fd["file_path"] in file_to_contract_id:
+            c_id = file_to_contract_id[fd["file_path"]]
+        elif contracts:
+            c_id = contracts[0].id
 
-    # 3. Build Security Graph
-    graph = GraphEngine.build_security_graph(files, all_findings_dicts, dep_info)
-
-    # 4. Generate Attack Paths
-    attack_paths = GraphEngine.generate_attack_paths(all_findings_dicts, graph)
-
-    # 5. Persist Findings to Database
-    for fd in all_findings_dicts:
         db_finding = Finding(
-            id=fd["id"],
+            id=finding_id,
             analysis_id=analysis_id,
-            contract_id=fd.get("contract_id"),
+            contract_id=c_id,
             user_id=current_user.user_id,
-            title=fd["title"],
-            vulnerability_type=fd["vulnerability_type"],
-            severity=fd["severity"].lower(),
-            description=fd["description"],
+            title=fd.get("title", "Security Finding"),
+            vulnerability_type=fd.get("category", fd.get("vulnerability_type", "security_risk")),
+            severity=fd.get("severity", "low").lower(),
+            description=fd.get("description", ""),
             source_location=fd.get("source_location"),
             line_start=fd.get("line_start"),
             line_end=fd.get("line_end"),
             evidence=fd.get("evidence"),
             recommendation=fd.get("recommendation"),
-            confidence=fd.get("confidence", 1.0)
+            confidence=float(fd.get("confidence", 1.0))
         )
         db.add(db_finding)
 
-    # 6. Persist Visual Analysis Artifact (graph, attack paths, dependency info)
+    # 4. Enrich Graph Data with Pipeline Stages, Risk Score, and Detector Coverage
+    graph_data_with_meta = dict(orch_result.graph)
+    graph_data_with_meta["pipeline_stages"] = orch_result.pipeline_stages
+    graph_data_with_meta["risk_score"] = orch_result.risk_score
+    graph_data_with_meta["detector_coverage"] = orch_result.detector_coverage
+
+    # 5. Persist Visual Analysis Artifact (graph, attack paths, dependency info)
     artifact = VisualAnalysisArtifact(
         id=generate_uuid(),
         project_id=project_id,
         analysis_id=analysis_id,
         user_id=current_user.user_id,
-        graph_data=graph,
-        attack_paths=attack_paths,
+        graph_data=graph_data_with_meta,
+        attack_paths=orch_result.attack_paths,
         dependency_info=dep_info
     )
     db.add(artifact)
@@ -398,7 +330,7 @@ async def trigger_visual_analysis(
     # Update Analysis status to completed
     db_analysis.status = "completed"
     db_analysis.completed_at = get_utc_now()
-    db_analysis.summary = f"Identified {len(all_findings_dicts)} security findings across {len(files)} Solidity contracts."
+    db_analysis.summary = f"Identified {len(orch_result.findings)} security findings across {len(files)} Solidity contracts."
 
     await db.commit()
 
@@ -407,10 +339,12 @@ async def trigger_visual_analysis(
         "analysis_id": analysis_id,
         "status": "completed",
         "total_files": len(files),
-        "total_findings": len(all_findings_dicts),
-        "total_nodes": len(graph["nodes"]),
-        "total_edges": len(graph["edges"]),
-        "attack_paths_count": len(attack_paths)
+        "total_findings": len(orch_result.findings),
+        "total_nodes": len(orch_result.graph.get("nodes", [])),
+        "total_edges": len(orch_result.graph.get("edges", [])),
+        "attack_paths_count": len(orch_result.attack_paths),
+        "risk_score": orch_result.risk_score,
+        "pipeline_stages": orch_result.pipeline_stages
     }
 
 
@@ -448,6 +382,19 @@ async def get_project_summary(
             if sev in severity_counts:
                 severity_counts[sev] += 1
 
+    # Fetch latest artifact for risk scoring and pipeline stages
+    artifact_res = await db.execute(
+        select(VisualAnalysisArtifact)
+        .where(VisualAnalysisArtifact.project_id == project_id)
+        .order_by(desc(VisualAnalysisArtifact.created_at))
+    )
+    latest_artifact = artifact_res.scalars().first()
+    risk_score = None
+    pipeline_stages = None
+    if latest_artifact and latest_artifact.graph_data:
+        risk_score = latest_artifact.graph_data.get("risk_score")
+        pipeline_stages = latest_artifact.graph_data.get("pipeline_stages")
+
     return {
         "id": project.id,
         "name": project.name,
@@ -456,6 +403,8 @@ async def get_project_summary(
         "total_files": len(contracts),
         "total_findings": findings_count,
         "severity_counts": severity_counts,
+        "risk_score": risk_score,
+        "pipeline_stages": pipeline_stages,
         "files": [
             {
                 "file_name": c.file_name,
@@ -758,3 +707,31 @@ async def update_finding_review_status(
         "updated_by": review_record.updated_by,
         "updated_at": review_record.updated_at.isoformat()
     }
+
+
+@router.get("/projects/{project_id}/pipeline-stages")
+async def get_project_pipeline_stages(
+    project_id: str,
+    analysis_id: Optional[str] = Query(None, description="Optional specific analysis version ID"),
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Retrieves real multi-layer pipeline stage execution telemetry for the project."""
+    await verify_project_ownership(project_id, current_user.user_id, db)
+    stmt = select(VisualAnalysisArtifact).where(VisualAnalysisArtifact.project_id == project_id)
+    if analysis_id:
+        stmt = stmt.where(VisualAnalysisArtifact.analysis_id == analysis_id)
+    else:
+        stmt = stmt.order_by(desc(VisualAnalysisArtifact.created_at))
+
+    res = await db.execute(stmt)
+    artifact = res.scalars().first()
+    if not artifact or not artifact.graph_data:
+        return []
+    return artifact.graph_data.get("pipeline_stages", [])
+
+
+@router.get("/detector-coverage")
+async def get_detector_coverage():
+    """Returns the comprehensive coverage matrix across all 11 vulnerability detector families."""
+    return DetectorRegistry.get_coverage_matrix()

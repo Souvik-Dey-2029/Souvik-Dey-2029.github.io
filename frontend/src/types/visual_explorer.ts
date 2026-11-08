@@ -49,6 +49,25 @@ export interface AttackPathData {
   missing_preconditions: string[];
 }
 
+export interface RiskScoreBreakdown {
+  overall_score: number;
+  risk_level: 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW' | 'INFORMATIONAL';
+  severity_score: number;
+  confidence_score: number;
+  exploitability_score: number;
+  reachability_score: number;
+  impact_score: number;
+  rationale: string;
+}
+
+export interface PipelineStageStatus {
+  stage_name: string;
+  status: 'COMPLETED' | 'COMPLETED_WITH_WARNINGS' | 'RUNNING' | 'FAILED' | 'NOT_CONFIGURED' | 'SKIPPED' | 'INCONCLUSIVE';
+  duration_ms: number;
+  findings_count: number;
+  message: string;
+}
+
 export interface FindingData {
   id: string;
   title: string;
@@ -66,6 +85,9 @@ export interface FindingData {
   file_path?: string;
   detector_id?: string;
   analyzer?: string;
+  risk_score?: number;
+  exploitability?: number;
+  economic_impact?: string;
   review_status?: 'OPEN' | 'UNDER_REVIEW' | 'FIXED_PENDING_VERIFICATION' | 'VERIFIED_FIXED' | 'ACCEPTED_RISK';
   review_notes?: string;
 }
@@ -84,6 +106,8 @@ export interface VisualProjectSummary {
     low: number;
     informational: number;
   };
+  risk_score?: RiskScoreBreakdown | null;
+  pipeline_stages?: PipelineStageStatus[] | null;
   files: {
     file_name: string;
     relative_path: string;
