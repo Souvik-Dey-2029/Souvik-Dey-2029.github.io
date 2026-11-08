@@ -95,6 +95,67 @@ class SolidityCompilerASTEngine:
     """
 
     @classmethod
+    def validate_source_content(cls, source_code: str, file_path: str = "Contract.sol") -> Tuple[bool, Optional[str], Optional[str]]:
+        """
+        Validates whether the provided content is genuine Solidity source code.
+        Rejects non-Solidity source (e.g. Python, JS, shell scripts, markdown) and empty files.
+        Returns (is_valid, error_code, error_message).
+        Error codes: 'INVALID_SOURCE' (foreign language/no solidity definitions), 'FAILED' (compilation failure).
+        """
+        if not source_code or not source_code.strip():
+            return False, "INVALID_SOURCE", f"File '{file_path}' is empty."
+
+        clean_text = source_code.strip()
+
+        # 1. Non-Solidity language indicators
+        python_indicators = [
+            (r'^\s*import\s+(?:sqlite3|subprocess|sys|os|pickle|json|requests|math|random|pytest|unittest)\b', "Python import statement"),
+            (r'^\s*from\s+[A-Za-z0-9_\.]+\s+import\s+', "Python from-import statement"),
+            (r'^\s*def\s+[A-Za-z0-9_]+\s*\([^)]*\)\s*:', "Python function definition ('def')"),
+            (r'^\s*class\s+[A-Za-z0-9_]+(?:\([^)]*\))?\s*:', "Python class definition"),
+            (r'^\s*if\s+__name__\s*==\s*[\'"]__main__[\'"]\s*:', "Python main block"),
+            (r'\bprint\s*\(', "Python print() call"),
+            (r'^\s*except\s+(?:Exception|[A-Za-z0-9_]+)?\s*:', "Python except block"),
+            (r'^\s*elif\s+.*:', "Python elif statement"),
+        ]
+
+        for pattern, desc in python_indicators:
+            if re.search(pattern, clean_text, re.MULTILINE):
+                return False, "INVALID_SOURCE", f"File '{file_path}' contains non-Solidity code ({desc}). ExploitReplay only analyzes Solidity smart contracts."
+
+        # 2. Check for Solidity construct signatures (must define at least one contract, interface, or library)
+        has_solidity_construct = bool(re.search(
+            r'(?:contract|interface|library|abstract\s+contract)\s+([A-Za-z0-9_]+)',
+            clean_text
+        ))
+        has_pragma = bool(re.search(r'pragma\s+solidity', clean_text))
+
+        if not has_solidity_construct and not has_pragma:
+            return False, "INVALID_SOURCE", f"File '{file_path}' does not contain valid Solidity contract, interface, or library definitions."
+
+        # 3. Solc syntax compilation check if solcx is installed
+        try:
+            import solcx
+            installed_versions = solcx.get_installed_solc_versions()
+            if installed_versions:
+                solc_ver = str(installed_versions[0])
+                try:
+                    solcx.compile_source(clean_text, solc_version=solc_ver)
+                except solcx.exceptions.SolcError as se:
+                    err_msg = se.stderr_data or se.message or str(se)
+                    # Filter for fatal compilation errors
+                    if "Error:" in err_msg or "Expected" in err_msg or "ParserError" in err_msg or "SyntaxError" in err_msg:
+                        # Extract first error line for concise message
+                        first_err = err_msg.strip().split("\n")[0]
+                        return False, "FAILED", f"Solidity compilation error in '{file_path}': {first_err}"
+        except ImportError:
+            pass
+        except Exception as e:
+            logger.debug(f"Solc syntax check bypassed: {e}")
+
+        return True, None, None
+
+    @classmethod
     def analyze_source_units(cls, files: List[Dict[str, Any]]) -> Dict[str, CompilationUnit]:
         """
         Analyzes a multi-file Solidity project and produces semantic compilation units.

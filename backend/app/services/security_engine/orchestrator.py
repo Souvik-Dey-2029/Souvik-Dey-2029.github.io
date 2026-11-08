@@ -38,13 +38,14 @@ class PipelineStageStatus:
 class OrchestratedAnalysisResult:
     status: str
     total_findings: int
-    risk_score: Dict[str, Any]
+    risk_score: Optional[Dict[str, Any]]
     pipeline_stages: List[Dict[str, Any]]
     findings: List[Dict[str, Any]]
     attack_paths: List[Dict[str, Any]]
     graph: Dict[str, Any]
     detector_coverage: List[Dict[str, Any]]
     execution_time_ms: int
+    error_message: Optional[str] = None
 
 class SecurityAnalysisOrchestrator:
     """
@@ -60,6 +61,32 @@ class SecurityAnalysisOrchestrator:
         start_time = time.time()
         pipeline_stages: List[PipelineStageStatus] = []
         raw_findings: List[Dict[str, Any]] = []
+
+        # --- Pre-Validation: Validate Solidity Source Files ---
+        for f in files:
+            path = f.get("relative_path") or f.get("file_name") or "Contract.sol"
+            code = f.get("source_code") or ""
+            is_valid, err_code, err_msg = SolidityCompilerASTEngine.validate_source_content(code, path)
+            if not is_valid:
+                stage_status = err_code or "INVALID_SOURCE"
+                pipeline_stages.append(PipelineStageStatus(
+                    stage_name="source_validation",
+                    status=stage_status,
+                    duration_ms=int((time.time() - start_time) * 1000),
+                    message=err_msg or "Invalid Solidity source."
+                ))
+                return OrchestratedAnalysisResult(
+                    status=stage_status,
+                    total_findings=0,
+                    risk_score=None,
+                    pipeline_stages=[asdict(s) for s in pipeline_stages],
+                    findings=[],
+                    attack_paths=[],
+                    graph={"nodes": [], "edges": [], "metadata": {"error": err_msg}},
+                    detector_coverage=DetectorRegistry.get_coverage_matrix(),
+                    execution_time_ms=int((time.time() - start_time) * 1000),
+                    error_message=err_msg
+                )
 
         # --- Stage 1: Compiler & AST Intelligence ---
         t0 = time.time()
@@ -219,25 +246,34 @@ class SecurityAnalysisOrchestrator:
                 deduped_findings.append(f)
 
         # --- Risk Scoring Calculation ---
-        max_sev = "low"
-        avg_conf = 0.8
-        max_exploit = 0.5
-        for f in deduped_findings:
-            if f.get("severity") == "critical":
-                max_sev = "critical"
-            elif f.get("severity") == "high" and max_sev != "critical":
-                max_sev = "high"
-            elif f.get("severity") == "medium" and max_sev not in {"critical", "high"}:
-                max_sev = "medium"
+        if deduped_findings:
+            max_sev = "low"
+            avg_conf = 0.8
+            for f in deduped_findings:
+                if f.get("severity") == "critical":
+                    max_sev = "critical"
+                elif f.get("severity") == "high" and max_sev != "critical":
+                    max_sev = "high"
+                elif f.get("severity") == "medium" and max_sev not in {"critical", "high"}:
+                    max_sev = "medium"
 
-        risk_breakdown = EvidenceRiskScorer.calculate_risk(
-            severity=max_sev if deduped_findings else "low",
-            confidence=avg_conf,
-            exploitability=0.8 if max_sev in {"critical", "high"} else 0.4,
-            reachability=0.9 if deduped_findings else 0.1,
-            economic_impact=max_sev if deduped_findings else "low",
-            is_dynamically_reproduced=False
-        )
+            risk_breakdown = EvidenceRiskScorer.calculate_risk(
+                severity=max_sev,
+                confidence=avg_conf,
+                exploitability=0.8 if max_sev in {"critical", "high"} else 0.4,
+                reachability=0.9,
+                economic_impact=max_sev,
+                is_dynamically_reproduced=False
+            )
+        else:
+            risk_breakdown = EvidenceRiskScorer.calculate_risk(
+                severity="clean",
+                confidence=0.0,
+                exploitability=0.0,
+                reachability=0.0,
+                economic_impact="low",
+                is_dynamically_reproduced=False
+            )
 
         # Attach risk breakdown to each finding
         for f in deduped_findings:

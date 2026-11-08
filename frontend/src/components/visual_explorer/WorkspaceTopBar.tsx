@@ -71,7 +71,17 @@ export default function WorkspaceTopBar({
               <span className="hidden lg:inline-flex items-center gap-1 px-1.5 py-0.5 rounded-er-sm bg-er-accent/20 border border-er-border text-[10px] font-bold uppercase text-er-text">
                 {summary.framework}
               </span>
-              {summary.risk_score && (
+              {summary.status === 'INVALID_SOURCE' ? (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-er-sm border text-[10px] font-mono font-bold uppercase bg-[#E5483F] text-white border-[#22251F]">
+                  <Shield className="w-3 h-3" />
+                  <span>INVALID SOURCE</span>
+                </span>
+              ) : summary.status === 'FAILED' ? (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-er-sm border text-[10px] font-mono font-bold uppercase bg-[#E5483F] text-white border-[#22251F]">
+                  <Shield className="w-3 h-3" />
+                  <span>ANALYSIS FAILED</span>
+                </span>
+              ) : summary.risk_score ? (
                 <span className={`hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-er-sm border text-[10px] font-mono font-bold uppercase ${
                   summary.risk_score.risk_level === 'CRITICAL'
                     ? 'bg-[#E5483F] text-white border-[#22251F]'
@@ -79,12 +89,18 @@ export default function WorkspaceTopBar({
                     ? 'bg-[#F08A35] text-white border-[#22251F]'
                     : summary.risk_score.risk_level === 'MEDIUM'
                     ? 'bg-[#E7B93F] text-black border-[#22251F]'
+                    : summary.risk_score.risk_level === 'CLEAN'
+                    ? 'bg-[#2E7D32] text-white border-[#22251F]'
                     : 'bg-[#5B91D1] text-white border-[#22251F]'
                 }`}>
                   <Shield className="w-3 h-3" />
-                  <span>Risk: {summary.risk_score.risk_level} ({summary.risk_score.overall_score}/100)</span>
+                  <span>
+                    {summary.risk_score.risk_level === 'CLEAN'
+                      ? 'RISK: CLEAN (0/100)'
+                      : `RISK: ${summary.risk_score.risk_level} (${summary.risk_score.overall_score}/100)`}
+                  </span>
                 </span>
-              )}
+              ) : null}
             </>
           )}
         </div>

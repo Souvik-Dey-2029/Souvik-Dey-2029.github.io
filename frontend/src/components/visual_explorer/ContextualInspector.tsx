@@ -158,11 +158,37 @@ export default function ContextualInspector({
               <div className="text-[10px] text-er-text-secondary uppercase">Files</div>
             </div>
             <div className="p-2 bg-er-surface border border-er-border rounded-er-sm">
-              <div className="text-lg font-bold text-er-danger">{summary?.total_findings ?? 0}</div>
+              <div className={`text-lg font-bold ${summary?.total_findings ? 'text-er-danger' : 'text-er-success'}`}>
+                {summary?.total_findings ?? 0}
+              </div>
               <div className="text-[10px] text-er-text-secondary uppercase">Findings</div>
             </div>
           </div>
         </div>
+
+        {summary?.status === 'COMPLETED' && summary.total_findings === 0 && (
+          <div className="p-3 bg-[#2E7D32]/10 border border-[#2E7D32]/30 rounded-er-sm space-y-1">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-[#2E7D32]">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>Clean Contract Verified</span>
+            </div>
+            <p className="text-[11px] text-er-text-secondary">
+              No known vulnerabilities or security regressions detected across contract definitions.
+            </p>
+          </div>
+        )}
+
+        {summary?.status === 'INVALID_SOURCE' && (
+          <div className="p-3 bg-[#E5483F]/10 border border-[#E5483F]/30 rounded-er-sm space-y-1">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-[#E5483F]">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              <span>Invalid Source Code</span>
+            </div>
+            <p className="text-[11px] text-er-text-secondary">
+              {summary.error_message || 'Uploaded file rejected. Genuine Solidity contracts required.'}
+            </p>
+          </div>
+        )}
 
         <div className="p-3 bg-er-surface-alt border border-er-border rounded-er-sm space-y-1.5">
           <div className="text-[11px] font-bold text-er-text uppercase mb-1">Explorer Tips</div>

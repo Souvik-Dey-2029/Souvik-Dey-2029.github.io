@@ -49,6 +49,19 @@ class EvidenceRiskScorer:
         economic_impact: str,
         is_dynamically_reproduced: bool = False
     ) -> RiskScoreBreakdown:
+        # If contract has 0 findings and is verified clean
+        if severity.lower() == "clean" or confidence == 0.0:
+            return RiskScoreBreakdown(
+                overall_score=0.0,
+                risk_level="CLEAN",
+                severity_score=0.0,
+                confidence_score=100.0,
+                exploitability_score=0.0,
+                reachability_score=0.0,
+                impact_score=0.0,
+                rationale="Verified clean contract. No known vulnerability patterns, insecure delegatecalls, or reentrancy vectors detected."
+            )
+
         sev_factor = SEVERITY_WEIGHTS.get(severity.lower(), 0.5)
         conf_factor = max(0.1, min(1.0, confidence))
         exploit_factor = max(0.1, min(1.0, exploitability))

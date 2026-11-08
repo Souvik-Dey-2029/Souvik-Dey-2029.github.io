@@ -327,17 +327,23 @@ async def trigger_visual_analysis(
     )
     db.add(artifact)
 
-    # Update Analysis status to completed
-    db_analysis.status = "completed"
+    # Update Analysis status reflecting true pipeline outcome
+    analysis_status = orch_result.status.lower()
+    db_analysis.status = analysis_status
     db_analysis.completed_at = get_utc_now()
-    db_analysis.summary = f"Identified {len(orch_result.findings)} security findings across {len(files)} Solidity contracts."
+    if orch_result.error_message:
+        db_analysis.summary = orch_result.error_message
+        db_analysis.error_message = orch_result.error_message
+    else:
+        db_analysis.summary = f"Identified {len(orch_result.findings)} security findings across {len(files)} Solidity contracts."
 
     await db.commit()
 
     return {
         "project_id": project_id,
         "analysis_id": analysis_id,
-        "status": "completed",
+        "status": analysis_status,
+        "error_message": orch_result.error_message,
         "total_files": len(files),
         "total_findings": len(orch_result.findings),
         "total_nodes": len(orch_result.graph.get("nodes", [])),
@@ -398,7 +404,8 @@ async def get_project_summary(
     return {
         "id": project.id,
         "name": project.name,
-        "status": "completed" if latest_analysis else "ready",
+        "status": (latest_analysis.status.upper() if latest_analysis else "READY"),
+        "error_message": getattr(latest_analysis, "summary", None) if latest_analysis and latest_analysis.status in {"invalid_source", "failed"} else None,
         "framework": "standalone",
         "total_files": len(contracts),
         "total_findings": findings_count,

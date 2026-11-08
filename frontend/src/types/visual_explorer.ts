@@ -51,7 +51,7 @@ export interface AttackPathData {
 
 export interface RiskScoreBreakdown {
   overall_score: number;
-  risk_level: 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW' | 'INFORMATIONAL';
+  risk_level: 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW' | 'INFORMATIONAL' | 'CLEAN';
   severity_score: number;
   confidence_score: number;
   exploitability_score: number;
@@ -96,6 +96,7 @@ export interface VisualProjectSummary {
   id: string;
   name: string;
   status: string;
+  error_message?: string | null;
   framework: string;
   total_files: number;
   total_findings: number;
