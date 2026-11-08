@@ -82,6 +82,7 @@ class AttackPath:
     attack_type: str  # reentrancy, access_control, privilege_escalation, etc.
     steps: List[AttackPathStep]
     inferred: bool = True
+    evidence_classification: str = EVIDENCE_STATIC_INFERRED
     verified_preconditions: List[str] = field(default_factory=list)
     missing_preconditions: List[str] = field(default_factory=list)
 
@@ -175,6 +176,35 @@ class GraphEngine:
                             )
                         add_edge(c_node_id, p_node_id, EDGE_INHERITS, label="inherits")
 
+            # 2b. Extract Modifiers within contracts
+            mod_matches = list(re.finditer(
+                r'modifier\s+([A-Za-z0-9_]+)\s*(?:\([^)]*\))?\s*\{',
+                content
+            ))
+            for m_match in mod_matches:
+                m_name = m_match.group(1)
+                m_start = m_match.start()
+                m_line = content[:m_start].count("\n") + 1
+
+                enclosing_contract = None
+                for c_match in contract_matches:
+                    if c_match.start() < m_start:
+                        enclosing_contract = c_match.group(2).strip()
+
+                if enclosing_contract:
+                    m_node_id = f"mod_{enclosing_contract}_{m_name}"
+                    nodes[m_node_id] = GraphNode(
+                        id=m_node_id,
+                        type=NODE_TYPE_MODIFIER,
+                        label=m_name,
+                        sublabel="modifier",
+                        contract_name=enclosing_contract,
+                        file_path=file_path,
+                        line_start=m_line,
+                        metadata={"contract_name": enclosing_contract}
+                    )
+                    add_edge(f"contract_{enclosing_contract}", m_node_id, EDGE_CONTAINS, label="contains")
+
             # 2. Extract Functions within contracts
             func_matches = list(re.finditer(
                 r'function\s+([A-Za-z0-9_]+)\s*\(([^)]*)\)\s*([^{;]*)(?:\{|;)',
@@ -227,10 +257,17 @@ class GraphEngine:
                     }
                 )
 
-                # Connect Function -> Contract
-                add_edge(f_node_id, f"contract_{enclosing_contract}", EDGE_CALLS, label="member_of")
+                # Connect Contract -> Function (Contract CONTAINS Function)
+                add_edge(f"contract_{enclosing_contract}", f_node_id, EDGE_CONTAINS, label="contains")
                 if f"contract_{enclosing_contract}" in nodes:
                     nodes[f"contract_{enclosing_contract}"].metadata["function_count"] += 1
+
+                # Check modifier usage in attributes
+                for m_match in mod_matches:
+                    m_name = m_match.group(1)
+                    if re.search(r'\b' + re.escape(m_name) + r'\b', attributes):
+                        m_node_id = f"mod_{enclosing_contract}_{m_name}"
+                        add_edge(f_node_id, m_node_id, EDGE_USES_MODIFIER, label="uses_modifier")
 
                 # Detect external call indicators (.call{value:}, .transfer, .send)
                 # Find body of function
@@ -275,7 +312,45 @@ class GraphEngine:
                             "contract_name": enclosing_contract
                         }
                     )
-                    add_edge(f"contract_{enclosing_contract}", v_node_id, EDGE_READS, label="declares_var")
+                    # Contract CONTAINS State Variable
+                    add_edge(f"contract_{enclosing_contract}", v_node_id, EDGE_CONTAINS, label="contains")
+
+            # 3b. Connect Function Data Flow (WRITES and READS for State Variables)
+            for f_match in func_matches:
+                f_name = f_match.group(1)
+                f_start = f_match.start()
+                enclosing_contract = None
+                for c_match in contract_matches:
+                    if c_match.start() < f_start:
+                        enclosing_contract = c_match.group(2).strip()
+                if not enclosing_contract:
+                    continue
+
+                f_node_id = f"func_{enclosing_contract}_{f_name}"
+                body_start = f_match.end()
+                body_chunk = content[body_start:body_start+1000]
+
+                # Check variable interactions
+                for v_match in var_matches:
+                    v_name = v_match.group(3).strip()
+                    v_start = v_match.start()
+                    v_enc = None
+                    for c_match in contract_matches:
+                        if c_match.start() < v_start:
+                            v_enc = c_match.group(2).strip()
+                    if v_enc != enclosing_contract:
+                        continue
+
+                    v_node_id = f"var_{enclosing_contract}_{v_name}"
+                    # Check write patterns (LHS assignment: var = ..., var += ..., var[k] = ...)
+                    write_pattern = r'\b' + re.escape(v_name) + r'\s*(?:\[[^\]]*\])*\s*(?:=|\+=|-=|\*=|/=|%=)'
+                    if re.search(write_pattern, body_chunk):
+                        add_edge(f_node_id, v_node_id, EDGE_WRITES, label="writes")
+
+                    # Check read patterns (RHS or expression usage)
+                    body_without_lhs = re.sub(write_pattern, '', body_chunk)
+                    if re.search(r'\b' + re.escape(v_name) + r'\b', body_without_lhs):
+                        add_edge(f_node_id, v_node_id, EDGE_READS, label="reads")
 
         # 4. Map Dependency IMPORTS
         if dependency_info and "dependency_graph" in dependency_info:

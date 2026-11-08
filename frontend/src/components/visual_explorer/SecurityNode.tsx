@@ -15,6 +15,10 @@ export default function SecurityNode({ data }: { data: any }) {
   if (data.type === 'contract') {
     Icon = Box;
     borderColor = 'border-[#171A17]';
+  } else if (data.type === 'modifier') {
+    Icon = Shield;
+    borderColor = 'border-purple-600';
+    badgeBg = 'bg-purple-100 text-purple-900';
   } else if (data.type === 'function') {
     Icon = Code;
     borderColor = 'border-[#62665E]';

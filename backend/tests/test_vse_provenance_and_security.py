@@ -63,12 +63,14 @@ async def test_vse_multi_file_graph_provenance_and_security():
         assert "func_Vault_withdraw" in node_map
         assert "var_Vault_balances" in node_map
 
-        # Check edges: Vault inherits IVault, Vault imports IVault, withdraw targets Vault
+        # Check edges: Vault inherits IVault, Vault imports IVault, Vault contains withdraw and balances
         edge_tuples = {(e["source"], e["type"], e["target"]) for e in graph["edges"]}
         assert ("contract_Vault", "INHERITS", "contract_IVault") in edge_tuples
         assert ("contract_Vault", "IMPORTS", "contract_IVault") in edge_tuples
-        assert ("func_Vault_withdraw", "CALLS", "contract_Vault") in edge_tuples
-        assert ("contract_Vault", "READS", "var_Vault_balances") in edge_tuples
+        assert ("contract_Vault", "CONTAINS", "func_Vault_withdraw") in edge_tuples
+        assert ("contract_Vault", "CONTAINS", "var_Vault_balances") in edge_tuples
+        assert ("func_Vault_withdraw", "READS", "var_Vault_balances") in edge_tuples
+        assert ("func_Vault_withdraw", "WRITES", "var_Vault_balances") in edge_tuples
 
         # 5. Verify Attack Path Classification
         ap_res = await ac.get(f"/api/v1/visual-analysis/projects/{project_id}/attack-paths")

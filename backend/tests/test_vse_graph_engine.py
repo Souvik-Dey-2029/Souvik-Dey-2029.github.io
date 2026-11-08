@@ -91,15 +91,20 @@ async def test_visual_security_explorer_e2e_pipeline():
         assert "IVault" in node_labels
         assert any("withdraw()" in l for l in node_labels)
 
-        # Verify edges (inheritance / member / targets)
+        # Verify edges (inheritance, containment, state writes, reads, targets)
         edge_types = [e["type"] for e in graph["edges"]]
         assert "INHERITS" in edge_types or "IMPORTS" in edge_types
+        assert "CONTAINS" in edge_types
+        assert "WRITES" in edge_types
+        assert "READS" in edge_types
+        assert "TARGETS" in edge_types
 
         # 5. Fetch Attack Paths
         ap_res = await ac.get(f"/api/v1/visual-analysis/projects/{project_id}/attack-paths")
         assert ap_res.status_code == 200
         attack_paths = ap_res.json()
         assert len(attack_paths) > 0
+        assert attack_paths[0].get("evidence_classification") == "STATIC_INFERRED"
         reentrancy_paths = [ap for ap in attack_paths if ap["attack_type"] == "reentrancy"]
         assert len(reentrancy_paths) > 0
         reentrancy_step = reentrancy_paths[0]["steps"][0]

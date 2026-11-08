@@ -35,6 +35,7 @@ import {
   getProjectFindings,
   getProjectAttackPaths,
   getProjectSourceFile,
+  triggerVisualAnalysis,
 } from '@/lib/visualAnalysisApi';
 import {
   VisualProjectSummary,
@@ -76,30 +77,64 @@ function VisualExplorerContent() {
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [filterLayer, setFilterLayer] = useState<'all' | 'contracts' | 'vulnerabilities' | 'critical'>('all');
   const [loading, setLoading] = useState(false);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
 
-  // Load project data
+  // Load project data with resilient degradation
   const loadProjectData = async (id: string) => {
     setLoading(true);
     try {
-      const [sum, graph, fList, aPaths] = await Promise.all([
-        getProjectSummary(id),
-        getProjectGraph(id),
-        getProjectFindings(id),
-        getProjectAttackPaths(id),
-      ]);
+      const sum = await getProjectSummary(id);
       setSummary(sum);
-      setGraphNodes(graph.nodes);
-      setGraphEdges(graph.edges);
-      setFindings(fList);
-      setAttackPaths(aPaths);
 
-      if (fList.length > 0) {
+      let graph: { nodes: GraphNodeData[]; edges: GraphEdgeData[] } = { nodes: [], edges: [] };
+      let fList: FindingData[] = [];
+      let aPaths: AttackPathData[] = [];
+
+      try {
+        graph = await getProjectGraph(id);
+      } catch (e) {
+        console.warn('Project graph not yet generated for:', id);
+      }
+
+      try {
+        fList = await getProjectFindings(id);
+      } catch (e) {
+        console.warn('Project findings not yet generated for:', id);
+      }
+
+      try {
+        aPaths = await getProjectAttackPaths(id);
+      } catch (e) {
+        console.warn('Project attack paths not yet generated for:', id);
+      }
+
+      setGraphNodes(graph.nodes || []);
+      setGraphEdges(graph.edges || []);
+      setFindings(fList || []);
+      setAttackPaths(aPaths || []);
+
+      if (fList && fList.length > 0) {
         setSelectedFinding(fList[0]);
+      } else {
+        setSelectedFinding(null);
       }
     } catch (err) {
       console.error('Failed to load project details:', err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleTriggerAnalysis = async () => {
+    if (!projectId) return;
+    setIsAnalyzing(true);
+    try {
+      await triggerVisualAnalysis(projectId);
+      await loadProjectData(projectId);
+    } catch (err) {
+      console.error('Analysis execution failed:', err);
+    } finally {
+      setIsAnalyzing(false);
     }
   };
 
@@ -282,7 +317,15 @@ function VisualExplorerContent() {
             {/* Central View Content */}
             <div className="flex-1 relative overflow-hidden">
               {activeCenterView === 'graph' && (
-                graphNodes.length > 0 ? (
+                isAnalyzing ? (
+                  <div className="flex flex-col items-center justify-center h-full text-center p-8 bg-er-surface">
+                    <RefreshCw className="w-10 h-10 text-er-accent-dark animate-spin mb-3" />
+                    <h3 className="font-mono text-sm font-bold text-er-text uppercase">Analyzing Security Architecture...</h3>
+                    <p className="text-xs font-mono text-er-text-secondary max-w-md mt-1">
+                      Running AST parser, Slither detectors, and compiling multi-layer relationships into the security graph.
+                    </p>
+                  </div>
+                ) : graphNodes.length > 0 ? (
                   <SecurityGraphView
                     nodes={graphNodes}
                     edges={graphEdges}
@@ -293,16 +336,31 @@ function VisualExplorerContent() {
                 ) : (
                   <div className="flex flex-col items-center justify-center h-full text-center p-8">
                     <Network className="w-12 h-12 text-er-text-secondary mb-3" />
-                    <h3 className="font-mono text-sm font-bold text-er-text uppercase">No Security Project Loaded</h3>
+                    <h3 className="font-mono text-sm font-bold text-er-text uppercase">
+                      {summary ? 'Analysis Required for Project' : 'No Security Project Loaded'}
+                    </h3>
                     <p className="text-xs font-mono text-er-text-secondary max-w-md mt-1 mb-4">
-                      Upload a Solidity ZIP repository or paste multiple contract files to render the security graph.
+                      {summary
+                        ? `Project "${summary.name}" contains ${summary.total_files || summary.files?.length || 0} contract file(s). Click below to extract relationships, findings, and render the graph.`
+                        : 'Upload a Solidity ZIP repository or paste multiple contract files to render the security graph.'}
                     </p>
-                    <button
-                      onClick={() => setIsUploadModalOpen(true)}
-                      className="neo-btn bg-er-accent text-er-text text-xs font-bold px-4 py-2"
-                    >
-                      Ingest Project
-                    </button>
+                    {summary ? (
+                      <button
+                        onClick={handleTriggerAnalysis}
+                        disabled={isAnalyzing}
+                        className="neo-btn bg-er-accent text-er-text text-xs font-bold px-4 py-2 flex items-center gap-2 cursor-pointer shadow-sm hover:opacity-90"
+                      >
+                        <Sparkles className="w-4 h-4" />
+                        <span>Run Security Analysis</span>
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => setIsUploadModalOpen(true)}
+                        className="neo-btn bg-er-accent text-er-text text-xs font-bold px-4 py-2 cursor-pointer"
+                      >
+                        Ingest Project
+                      </button>
+                    )}
                   </div>
                 )
               )}
@@ -411,6 +469,7 @@ function VisualExplorerContent() {
                       prev.map((f) => (f.id === id ? { ...f, review_status: newStatus as any } : f))
                     );
                   }}
+                  onViewSourceCode={handleViewSourceCode}
                   currentIndex={currentFindingIdx}
                   totalFindings={findings.length}
                   onNext={handleNextFinding}

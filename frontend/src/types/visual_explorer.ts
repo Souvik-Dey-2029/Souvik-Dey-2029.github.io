@@ -1,6 +1,6 @@
 export interface GraphNodeData {
   id: string;
-  type: 'contract' | 'function' | 'variable' | 'vulnerability' | 'attack_step';
+  type: 'contract' | 'function' | 'variable' | 'modifier' | 'vulnerability' | 'attack_step';
   label: string;
   sublabel?: string;
   contract_name?: string;
