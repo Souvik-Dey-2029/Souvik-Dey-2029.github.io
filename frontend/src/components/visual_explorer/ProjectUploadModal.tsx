@@ -27,25 +27,46 @@ export default function ProjectUploadModal({ isOpen, onClose, onProjectAnalyzed 
 
   const handleStartAnalysis = async () => {
     setError(null);
+    const trimmedName = projectName.trim();
+    if (!trimmedName) {
+      setError('Please provide a project name.');
+      return;
+    }
+
+    if (tab === 'zip' && !zipFile) {
+      setError('Please select a .zip archive to upload.');
+      return;
+    }
+
+    if (tab === 'paste') {
+      const validFiles = pastedFiles.filter((f) => f.name.trim() && f.code.trim());
+      if (validFiles.length === 0) {
+        setError('Please provide at least one valid Solidity file with source code.');
+        return;
+      }
+      for (const f of validFiles) {
+        if (!f.name.endsWith('.sol')) {
+          setError(`File '${f.name}' must have a .sol extension.`);
+          return;
+        }
+      }
+    }
+
     setLoading(true);
     try {
       // 1. Create project
-      const project = await createVisualProject(projectName || 'ExploitReplay Project');
+      const project = await createVisualProject(trimmedName);
 
       // 2. Upload sources
       if (tab === 'zip') {
-        if (!zipFile) {
-          setError('Please select a .zip archive to upload.');
-          setLoading(false);
-          return;
-        }
-        await uploadProjectZip(project.id, zipFile);
+        await uploadProjectZip(project.id, zipFile!);
       } else {
+        const validFiles = pastedFiles.filter((f) => f.name.trim() && f.code.trim());
         await submitSourceFiles(
           project.id,
-          pastedFiles.map((f) => ({
-            file_name: f.name,
-            relative_path: f.name,
+          validFiles.map((f) => ({
+            file_name: f.name.trim(),
+            relative_path: f.name.trim(),
             source_code: f.code,
           }))
         );
@@ -64,9 +85,9 @@ export default function ProjectUploadModal({ isOpen, onClose, onProjectAnalyzed 
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-      <div className="w-full max-w-2xl bg-[#FAF8F1] border-2 border-[#22251F] rounded-xl shadow-2xl overflow-hidden flex flex-col">
+      <div className="w-full max-w-2xl max-h-[90vh] bg-[#FAF8F1] border-2 border-[#22251F] rounded-xl shadow-2xl overflow-hidden flex flex-col">
         {/* Modal Header */}
-        <div className="p-4 bg-[#F3F0E7] border-b border-[#22251F] flex items-center justify-between">
+        <div className="p-4 bg-[#F3F0E7] border-b border-[#22251F] flex items-center justify-between shrink-0">
           <div>
             <h3 className="font-mono text-sm font-bold text-[#171A17] uppercase">Visual Security Explorer — Project Ingestion</h3>
             <p className="text-xs font-mono text-[#62665E]">Upload a multi-file Solidity repository or paste contracts</p>
@@ -77,7 +98,7 @@ export default function ProjectUploadModal({ isOpen, onClose, onProjectAnalyzed 
         </div>
 
         {/* Modal Body */}
-        <div className="p-6 space-y-4">
+        <div className="p-6 space-y-4 overflow-y-auto flex-1">
           <div>
             <label className="block text-xs font-mono font-bold uppercase text-[#171A17] mb-1">Project Name</label>
             <input
@@ -173,9 +194,19 @@ export default function ProjectUploadModal({ isOpen, onClose, onProjectAnalyzed 
           )}
 
           {error && (
-            <div className="p-3 bg-[#E5483F]/10 border border-[#E5483F] rounded text-xs font-mono text-[#E5483F] flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{error}</span>
+            <div className="p-3 bg-[#E5483F]/10 border border-[#E5483F] rounded text-xs font-mono text-[#E5483F] flex items-start justify-between gap-2">
+              <div className="flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{error}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleStartAnalysis()}
+                disabled={loading}
+                className="px-2 py-0.5 bg-[#E5483F] text-white rounded text-[10px] font-bold uppercase tracking-wider hover:bg-[#d03d35] cursor-pointer shrink-0"
+              >
+                Retry
+              </button>
             </div>
           )}
         </div>

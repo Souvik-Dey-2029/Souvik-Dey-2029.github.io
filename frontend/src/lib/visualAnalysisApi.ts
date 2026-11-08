@@ -1,83 +1,176 @@
-import { SecurityGraphResponse, VisualProjectSummary, FindingData, AttackPathData } from '@/types/visual_explorer';
+import { getValidAccessToken, clearAuthSession, getSupabase } from './supabase';
+import {
+  SecurityGraphResponse,
+  VisualProjectSummary,
+  FindingData,
+  AttackPathData,
+} from '@/types/visual_explorer';
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || '';
 
-export async function createVisualProject(name: string, description?: string): Promise<{ id: string; name: string }> {
-  const res = await fetch(`${API_BASE_URL}/api/v1/visual-analysis/projects`, {
+/**
+ * Standard visual analysis API request handler that shares the central
+ * authentication token, error formatting, and token refresh capabilities.
+ */
+async function visualApiRequest<T>(
+  endpoint: string,
+  options: RequestInit = {},
+  isRetry: boolean = false
+): Promise<T> {
+  let token: string | null = null;
+  try {
+    token = await getValidAccessToken();
+  } catch {
+    // If not logged in, proceed without token (FastAPI dev bypass will apply in local dev)
+  }
+
+  const headers: Record<string, string> = {
+    ...((options.headers as Record<string, string>) || {}),
+  };
+
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
+  // Set Content-Type only if body is not FormData
+  if (!(options.body instanceof FormData) && !headers['Content-Type']) {
+    headers['Content-Type'] = 'application/json';
+  }
+
+  const url = `${API_BASE_URL}${endpoint}`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      ...options,
+      headers,
+    });
+  } catch (netErr: any) {
+    const isLocal = !API_BASE_URL || API_BASE_URL.includes('localhost') || API_BASE_URL.includes('127.0.0.1');
+    const msg = isLocal
+      ? `Cannot connect to ExploitReplay backend at ${API_BASE_URL || 'http://localhost:8000'}. Please ensure the backend server is running.`
+      : `Network error connecting to security engine. Please check your internet connection or retry.`;
+    throw new Error(msg);
+  }
+
+  // Handle 401 Unauthorized with token refresh retry
+  if (response.status === 401 && !isRetry) {
+    const supabase = getSupabase();
+    if (supabase) {
+      try {
+        const { data: refreshData, error: refreshError } = await supabase.auth.refreshSession();
+        if (!refreshError && refreshData?.session?.access_token) {
+          return visualApiRequest<T>(endpoint, options, true);
+        }
+      } catch {
+        // Refresh failed
+      }
+    }
+
+    if (typeof window !== 'undefined') {
+      await clearAuthSession();
+      const path = window.location.pathname;
+      if (!['/', '/login', '/register', '/forgot-password'].includes(path)) {
+        window.location.href = `/login?redirect=${encodeURIComponent(path + window.location.search)}`;
+      }
+    }
+  }
+
+  if (!response.ok) {
+    let errorMessage = `HTTP Error ${response.status}: ${response.statusText}`;
+    try {
+      const errorJson = await response.json();
+      if (errorJson.detail) {
+        errorMessage =
+          typeof errorJson.detail === 'string'
+            ? errorJson.detail
+            : JSON.stringify(errorJson.detail);
+      }
+    } catch {
+      // Fallback message
+    }
+    throw new Error(errorMessage);
+  }
+
+  return response.json() as Promise<T>;
+}
+
+export async function createVisualProject(
+  name: string,
+  description?: string
+): Promise<{ id: string; name: string }> {
+  return visualApiRequest<{ id: string; name: string }>('/api/v1/visual-analysis/projects', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ name, description }),
   });
-  if (!res.ok) throw new Error('Failed to create visual analysis project');
-  return res.json();
 }
 
 export async function uploadProjectZip(projectId: string, file: File): Promise<any> {
   const formData = new FormData();
   formData.append('file', file);
 
-  const res = await fetch(`${API_BASE_URL}/api/v1/visual-analysis/projects/${projectId}/upload-zip`, {
+  return visualApiRequest<any>(`/api/v1/visual-analysis/projects/${projectId}/upload-zip`, {
     method: 'POST',
     body: formData,
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.detail || 'Failed to upload project ZIP');
-  }
-  return res.json();
 }
 
 export async function submitSourceFiles(
   projectId: string,
   files: { file_name: string; relative_path?: string; source_code: string }[]
 ): Promise<any> {
-  const res = await fetch(`${API_BASE_URL}/api/v1/visual-analysis/projects/${projectId}/sources`, {
+  return visualApiRequest<any>(`/api/v1/visual-analysis/projects/${projectId}/sources`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ files }),
   });
-  if (!res.ok) throw new Error('Failed to submit source files');
-  return res.json();
 }
 
 export async function triggerVisualAnalysis(projectId: string): Promise<any> {
-  const res = await fetch(`${API_BASE_URL}/api/v1/visual-analysis/projects/${projectId}/analyze`, {
+  return visualApiRequest<any>(`/api/v1/visual-analysis/projects/${projectId}/analyze`, {
     method: 'POST',
   });
-  if (!res.ok) throw new Error('Failed to execute visual analysis');
-  return res.json();
 }
 
 export async function getProjectSummary(projectId: string): Promise<VisualProjectSummary> {
-  const res = await fetch(`${API_BASE_URL}/api/v1/visual-analysis/projects/${projectId}`);
-  if (!res.ok) throw new Error('Failed to load project summary');
-  return res.json();
+  return visualApiRequest<VisualProjectSummary>(`/api/v1/visual-analysis/projects/${projectId}`);
 }
 
 export async function getProjectGraph(projectId: string): Promise<SecurityGraphResponse> {
-  const res = await fetch(`${API_BASE_URL}/api/v1/visual-analysis/projects/${projectId}/graph`);
-  if (!res.ok) throw new Error('Failed to load project security graph');
-  return res.json();
+  return visualApiRequest<SecurityGraphResponse>(`/api/v1/visual-analysis/projects/${projectId}/graph`);
 }
 
 export async function getProjectFindings(projectId: string): Promise<FindingData[]> {
-  const res = await fetch(`${API_BASE_URL}/api/v1/visual-analysis/projects/${projectId}/findings`);
-  if (!res.ok) throw new Error('Failed to load project findings');
-  return res.json();
+  return visualApiRequest<FindingData[]>(`/api/v1/visual-analysis/projects/${projectId}/findings`);
 }
 
 export async function getProjectAttackPaths(projectId: string): Promise<AttackPathData[]> {
-  const res = await fetch(`${API_BASE_URL}/api/v1/visual-analysis/projects/${projectId}/attack-paths`);
-  if (!res.ok) throw new Error('Failed to load attack paths');
-  return res.json();
+  return visualApiRequest<AttackPathData[]>(`/api/v1/visual-analysis/projects/${projectId}/attack-paths`);
 }
 
-export async function updateFindingStatus(findingId: string, status: string, notes?: string): Promise<any> {
-  const res = await fetch(`${API_BASE_URL}/api/v1/visual-analysis/findings/${findingId}/status`, {
+export async function getProjectSourceFile(projectId: string, filePath: string): Promise<{
+  file_name: string;
+  relative_path: string;
+  source_code: string;
+  size_bytes: number;
+  solidity_version: string;
+}> {
+  const encPath = encodeURIComponent(filePath);
+  return visualApiRequest<{
+    file_name: string;
+    relative_path: string;
+    source_code: string;
+    size_bytes: number;
+    solidity_version: string;
+  }>(`/api/v1/visual-analysis/projects/${projectId}/source-file?file_path=${encPath}`);
+}
+
+export async function updateFindingStatus(
+  findingId: string,
+  status: string,
+  notes?: string
+): Promise<any> {
+  return visualApiRequest<any>(`/api/v1/visual-analysis/findings/${findingId}/status`, {
     method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ status, notes }),
   });
-  if (!res.ok) throw new Error('Failed to update review status');
-  return res.json();
 }

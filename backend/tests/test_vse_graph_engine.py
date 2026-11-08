@@ -103,7 +103,7 @@ async def test_visual_security_explorer_e2e_pipeline():
         reentrancy_paths = [ap for ap in attack_paths if ap["attack_type"] == "reentrancy"]
         assert len(reentrancy_paths) > 0
         reentrancy_step = reentrancy_paths[0]["steps"][0]
-        assert reentrancy_step["evidence_status"] == "VERIFIED"
+        assert reentrancy_step["evidence_status"] == "STATIC_EVIDENCE"
 
         # 6. Fetch Findings & Update Review Status
         findings_res = await ac.get(f"/api/v1/visual-analysis/projects/{project_id}/findings")

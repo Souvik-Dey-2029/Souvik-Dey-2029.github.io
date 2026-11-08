@@ -33,7 +33,7 @@ export interface AttackPathStep {
   node_id?: string;
   is_external_call: boolean;
   state_change?: string;
-  evidence_status: 'VERIFIED' | 'INFERRED' | 'UNKNOWN_PRECONDITION';
+  evidence_status: 'STATIC_EVIDENCE' | 'INFERRED' | 'UNKNOWN_PRECONDITION';
   description: string;
 }
 
@@ -85,6 +85,7 @@ export interface VisualProjectSummary {
     informational: number;
   };
   files: {
+    file_name: string;
     relative_path: string;
     size_bytes: number;
   }[];

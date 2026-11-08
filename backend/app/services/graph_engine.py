@@ -13,20 +13,31 @@ from dataclasses import dataclass, field, asdict
 NODE_TYPE_CONTRACT = "contract"
 NODE_TYPE_FUNCTION = "function"
 NODE_TYPE_VARIABLE = "variable"
+NODE_TYPE_MODIFIER = "modifier"
 NODE_TYPE_VULNERABILITY = "vulnerability"
 NODE_TYPE_ATTACK_STEP = "attack_step"
 
-# Edge Relationships
-EDGE_IMPORTS = "IMPORTS"
-EDGE_INHERITS = "INHERITS"
+# Edge Relationships (Standardized Security Graph Taxonomy)
+EDGE_CONTAINS = "CONTAINS"
 EDGE_CALLS = "CALLS"
 EDGE_EXTERNAL_CALL = "EXTERNAL_CALL"
 EDGE_READS = "READS"
 EDGE_WRITES = "WRITES"
+EDGE_INHERITS = "INHERITS"
+EDGE_IMPORTS = "IMPORTS"
+EDGE_USES_MODIFIER = "USES_MODIFIER"
 EDGE_IMPLEMENTS = "IMPLEMENTS"
-EDGE_PROTECTED_BY = "MODIFIER_PROTECTED_BY"
 EDGE_TARGETS = "TARGETS"
 EDGE_ATTACK_STEP = "ATTACK_STEP"
+
+# Evidence Classifications
+EVIDENCE_STATIC_INFERRED = "STATIC_INFERRED"
+EVIDENCE_STATIC_EVIDENCE = "STATIC_EVIDENCE"
+EVIDENCE_POTENTIAL = "POTENTIAL"
+EVIDENCE_DYNAMICALLY_REPRODUCED = "DYNAMICALLY_REPRODUCED"
+EVIDENCE_NOT_REPRODUCED = "NOT_REPRODUCED"
+EVIDENCE_INCONCLUSIVE = "INCONCLUSIVE"
+EVIDENCE_FAILED = "FAILED"
 
 @dataclass
 class GraphNode:
@@ -59,7 +70,7 @@ class AttackPathStep:
     node_id: Optional[str]
     is_external_call: bool
     state_change: Optional[str]
-    evidence_status: str  # VERIFIED, INFERRED, UNKNOWN_PRECONDITION
+    evidence_status: str  # STATIC_EVIDENCE, INFERRED, UNKNOWN_PRECONDITION
     description: str
 
 @dataclass
@@ -375,7 +386,7 @@ class GraphEngine:
                             node_id=f"func_{c_name}_{f_name}",
                             is_external_call=False,
                             state_change=None,
-                            evidence_status="VERIFIED",
+                            evidence_status="STATIC_EVIDENCE",
                             description=f"Attacker initiates execution at public endpoint {f_name}."
                         ),
                         AttackPathStep(
@@ -385,7 +396,7 @@ class GraphEngine:
                             node_id=f"func_{c_name}_{f_name}",
                             is_external_call=True,
                             state_change=None,
-                            evidence_status="VERIFIED",
+                            evidence_status="STATIC_EVIDENCE",
                             description="Contract yields control to untrusted recipient before state update."
                         ),
                         AttackPathStep(
@@ -434,7 +445,7 @@ class GraphEngine:
                             node_id=f"func_{c_name}_{f_name}",
                             is_external_call=False,
                             state_change=None,
-                            evidence_status="VERIFIED",
+                            evidence_status="STATIC_EVIDENCE",
                             description=f"Function {f_name} does not enforce caller restrictions."
                         ),
                         AttackPathStep(
@@ -444,7 +455,7 @@ class GraphEngine:
                             node_id=f"contract_{c_name}",
                             is_external_call=False,
                             state_change="Ownership transfer or selfdestruct executed",
-                            evidence_status="VERIFIED",
+                            evidence_status="STATIC_EVIDENCE",
                             description="Contract state updated to unauthorized address or destroyed."
                         )
                     ]

@@ -61,7 +61,7 @@ class Settings(BaseSettings):
         return self.ENVIRONMENT.lower() in ("production", "prod") or bool(os.getenv("VERCEL"))
 
     model_config = {
-        "env_file": (".env", "backend/.env", "../.env"),
+        "env_file": ("../.env", ".env", "backend/.env"),
         "extra": "ignore"
     }
 
