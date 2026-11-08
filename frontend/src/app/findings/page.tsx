@@ -41,7 +41,7 @@ export default function FindingsPage() {
               <h1 className="font-display text-2xl sm:text-3xl font-black text-er-text tracking-tight">
                 Security Findings
               </h1>
-              <span className="text-er-danger font-display font-black text-2xl">///</span>
+              <span className="text-er-danger font-display font-black text-2xl">{'///'}</span>
             </div>
             <p className="text-xs sm:text-sm text-er-text-secondary font-medium">
               Vulnerabilities identified by static rules and historical exploit mappings.
@@ -92,7 +92,7 @@ export default function FindingsPage() {
                 >
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <Badge variant={f.severity as any}>{f.severity}</Badge>
+                      <Badge variant={f.severity as string}>{f.severity}</Badge>
                       <span className="font-display font-bold text-sm text-er-text">
                         {f.title}
                       </span>

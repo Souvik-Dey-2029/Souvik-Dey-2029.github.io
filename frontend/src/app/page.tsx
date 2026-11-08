@@ -38,7 +38,7 @@ export default function LandingPage() {
           {/* Left Column: Headline, Copy & CTAs */}
           <div className="lg:col-span-6 space-y-6 text-left">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-er-sm border-2 border-er-border bg-er-surface text-er-text text-xs font-mono font-bold shadow-er-sm">
-              <span className="text-er-accent-dark font-extrabold">//</span>
+              <span className="text-er-accent-dark font-extrabold">{'//'}</span>
               <span>SMART CONTRACT SECURITY PLATFORM</span>
             </div>
 

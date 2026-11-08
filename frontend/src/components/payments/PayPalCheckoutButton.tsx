@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { Loader2, AlertCircle, CheckCircle2 } from "lucide-react";
-import { createPaymentOrder, capturePaymentOrder } from "@/lib/api";
+import { createPaymentOrder, capturePaymentOrder, getPaymentConfig } from "@/lib/api";
 
 interface PayPalCheckoutButtonProps {
   planId: string;
@@ -43,8 +43,7 @@ export function PayPalCheckoutButton({
       try {
         setLoading(true);
         // Fetch client ID & mode from backend config
-        const res = await fetch("/api/v1/payments/config");
-        const config = await res.json();
+        const config = await getPaymentConfig();
         const clientId = config.client_id || process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID || "sb";
 
         // Check if script is already present

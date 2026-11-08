@@ -57,7 +57,7 @@ const FALLBACK_INCIDENTS = [
 ];
 
 export default function KnowledgeBasePage() {
-  const [incidents, setIncidents] = useState<any[]>([]);
+  const [incidents, setIncidents] = useState<ExploitIncident[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [searchQuery, setSearchQuery] = useState("");
@@ -99,7 +99,7 @@ export default function KnowledgeBasePage() {
             <h1 className="font-display text-2xl sm:text-3xl font-black text-er-text tracking-tight">
               Exploit Corpus
             </h1>
-            <span className="text-er-danger font-display font-black text-2xl">///</span>
+            <span className="text-er-danger font-display font-black text-2xl">{'///'}</span>
           </div>
           <p className="text-xs sm:text-sm text-er-text-secondary font-medium">
             Curated real-world exploits, root causes, and reproducible test cases.
