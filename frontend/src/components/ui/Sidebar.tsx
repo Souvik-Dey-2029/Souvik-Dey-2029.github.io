@@ -21,6 +21,7 @@ const navigationItems = [
   { name: "Analyses", href: "/analyses", icon: Activity },
   { name: "Findings", href: "/findings", icon: AlertTriangle, badge: "3" },
   { name: "Contract Workspace", href: "/workspace", icon: Code2 },
+  { name: "Visual Explorer", href: "/visual-explorer", icon: Activity, badge: "NEW" },
   { name: "Exploit Corpus", href: "/knowledge-base", icon: Database },
   { name: "Plans & Pricing", href: "/pricing", icon: CreditCard },
   { name: "Settings", href: "/settings", icon: Settings },

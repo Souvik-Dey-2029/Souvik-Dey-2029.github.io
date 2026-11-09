@@ -20,12 +20,7 @@ export default function FindingsPage() {
         const res = await getFindings();
         setFindings(res || []);
       } catch (e) {
-        // Fallback to real seed finding IDs from database so navigation and deep inspection succeed
-        setFindings([
-          { id: "2b70e69a-beec-4ba5-a1ae-1bd78311342d", title: "Reentrancy in withdraw()", severity: "high", line_number: 14 } as any,
-          { id: "ae52ef2d-fa5f-4b2f-9440-411a5c366858", title: "Unprotected selfdestruct call", severity: "critical", line_number: 32 } as any,
-          { id: "f62546be-fa21-40c0-bf16-1e7fa9b7fc2c", title: "CEI violation in emergencyWithdraw", severity: "medium", line_number: 24 } as any,
-        ]);
+        setFindings([]);
       } finally {
         setLoading(false);
       }
@@ -46,7 +41,7 @@ export default function FindingsPage() {
               <h1 className="font-display text-2xl sm:text-3xl font-black text-er-text tracking-tight">
                 Security Findings
               </h1>
-              <span className="text-er-danger font-display font-black text-2xl">///</span>
+              <span className="text-er-danger font-display font-black text-2xl">{'///'}</span>
             </div>
             <p className="text-xs sm:text-sm text-er-text-secondary font-medium">
               Vulnerabilities identified by static rules and historical exploit mappings.
@@ -97,7 +92,7 @@ export default function FindingsPage() {
                 >
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <Badge variant={f.severity as any}>{f.severity}</Badge>
+                      <Badge variant={f.severity as string}>{f.severity}</Badge>
                       <span className="font-display font-bold text-sm text-er-text">
                         {f.title}
                       </span>

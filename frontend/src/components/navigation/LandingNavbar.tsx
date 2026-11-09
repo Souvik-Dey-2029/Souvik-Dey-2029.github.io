@@ -114,6 +114,12 @@ export function LandingNavbar() {
           >
             Workspace
           </Link>
+          <Link
+            href="/visual-explorer"
+            className="text-er-text-secondary hover:text-er-text hover:underline transition-colors py-1.5"
+          >
+            Visual Explorer
+          </Link>
           <button
             onClick={() => setIsPricingModalOpen(true)}
             className="flex items-center gap-1.5 px-2.5 py-1 rounded-er-sm bg-er-surface-alt border border-er-border text-er-text hover:border-er-accent hover:text-er-accent transition-all shadow-xs"

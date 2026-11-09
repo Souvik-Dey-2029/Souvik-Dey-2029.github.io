@@ -9,6 +9,7 @@ from app.api.v1.reports import router as reports_router
 from app.api.v1.incidents import router as incidents_router
 from app.api.v1.replays import router as replays_router
 from app.api.v1.payments import router as payments_router
+from app.api.v1.visual_analysis import router as visual_analysis_router
 
 api_router = APIRouter(prefix="/api/v1")
 
@@ -23,3 +24,4 @@ api_router.include_router(reports_router)
 api_router.include_router(incidents_router)
 api_router.include_router(replays_router)
 api_router.include_router(payments_router)
+api_router.include_router(visual_analysis_router)

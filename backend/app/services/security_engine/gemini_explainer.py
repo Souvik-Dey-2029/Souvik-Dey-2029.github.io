@@ -1,0 +1,75 @@
+"""
+Optional Gemini Security Intelligence & Remediation Explainer
+Provides developer guidance, finding explanations, and suggested code patches
+derived from actual evidence. Operates strictly as an auxiliary reasoning layer;
+never fabricates detector findings, severities, or execution results.
+"""
+
+import os
+import json
+import urllib.request
+import logging
+from typing import Dict, Any, Optional
+
+logger = logging.getLogger("exploitreplay.security_engine.gemini")
+
+class GeminiSecurityExplainer:
+    """
+    Integrates Gemini generative intelligence as an optional explanation layer.
+    Gracefully degrades if GEMINI_API_KEY is not configured in the environment.
+    """
+
+    @classmethod
+    def is_configured(cls) -> bool:
+        return bool(os.environ.get("GEMINI_API_KEY"))
+
+    @classmethod
+    def generate_remediation_guidance(
+        cls,
+        finding_title: str,
+        category: str,
+        code_snippet: str,
+        contract_name: str
+    ) -> Dict[str, Any]:
+        api_key = os.environ.get("GEMINI_API_KEY")
+        if not api_key:
+            return {
+                "available": False,
+                "summary": "Gemini API key not configured. Deterministic remediation recommendations provided.",
+                "remediation_diff": None
+            }
+
+        prompt = (
+            f"You are a smart contract security auditor. Provide a concise 2-sentence explanation "
+            f"and a corrected Solidity code snippet for this finding:\n"
+            f"Finding: {finding_title}\n"
+            f"Category: {category}\n"
+            f"Contract: {contract_name}\n"
+            f"Code snippet: {code_snippet}\n"
+            f"Format as JSON: {{\"explanation\": \"...\", \"suggested_patch\": \"...\"}}"
+        )
+
+        try:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key={api_key}"
+            payload = {
+                "contents": [{"parts": [{"text": prompt}]}]
+            }
+            req = urllib.request.Request(
+                url,
+                data=json.dumps(payload).encode("utf-8"),
+                headers={"Content-Type": "application/json"}
+            )
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                text = data["candidates"][0]["content"]["parts"][0]["text"]
+                return {
+                    "available": True,
+                    "ai_generated_guidance": text.strip()
+                }
+        except Exception as e:
+            logger.warning(f"Gemini explainer call skipped: {e}")
+            return {
+                "available": False,
+                "summary": "Deterministic remediation guidance active (Gemini call timed out or unconfigured).",
+                "remediation_diff": None
+            }

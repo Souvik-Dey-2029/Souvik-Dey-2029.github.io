@@ -8,9 +8,11 @@ import CustomCursor from "@/components/background/CustomCursor";
 
 interface AppShellProps {
   children: React.ReactNode;
+  fullWidth?: boolean;
+  noPadding?: boolean;
 }
 
-export function AppShell({ children }: AppShellProps) {
+export function AppShell({ children, fullWidth = false, noPadding = false }: AppShellProps) {
   return (
     <div className="min-h-screen bg-er-bg text-er-text flex flex-col relative selection:bg-er-accent selection:text-er-text">
       {/* Security Data Reveal Field & Magnetic Custom Cursor */}
@@ -18,9 +20,13 @@ export function AppShell({ children }: AppShellProps) {
       <CustomCursor />
       
       <Navbar />
-      <div className="flex flex-1 relative z-10">
+      <div className="flex flex-1 relative z-10 overflow-hidden">
         <Sidebar />
-        <main className="flex-1 p-6 md:p-8 overflow-y-auto max-w-7xl mx-auto w-full">
+        <main
+          className={`flex-1 overflow-y-auto w-full ${
+            fullWidth ? "max-w-none" : "max-w-7xl mx-auto"
+          } ${noPadding ? "p-0 flex flex-col" : "p-6 md:p-8"}`}
+        >
           {children}
         </main>
       </div>

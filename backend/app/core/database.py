@@ -6,6 +6,9 @@ from app.core.config import settings
 
 # Determine the database engine URL
 db_url = settings.DATABASE_URL
+# If placeholder from .env.example is still present, fall back to SQLite for local execution
+if "your-project-ref" in db_url or not db_url:
+    db_url = "sqlite+aiosqlite:///./exploitreplay.db"
 # Convert standard postgres:// or postgresql:// to postgresql+asyncpg:// if needed
 if db_url.startswith("postgres://"):
     db_url = db_url.replace("postgres://", "postgresql+asyncpg://", 1)
