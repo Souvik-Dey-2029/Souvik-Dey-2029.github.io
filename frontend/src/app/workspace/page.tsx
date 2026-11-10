@@ -22,45 +22,16 @@ import {
   Cpu
 } from "lucide-react";
 
-const SAMPLE_VAULT_CONTRACT = `// SPDX-License-Identifier: MIT
-pragma solidity ^0.8.20;
-
-contract VaultRouter {
-    mapping(address => uint256) public balances;
-
-    function deposit() external payable {
-        balances[msg.sender] += msg.value;
-    }
-
-    function withdraw(uint256 amount) external {
-        require(balances[msg.sender] >= amount, "Insufficient balance");
-
-        // Vulnerable external call before state balance reduction
-        (bool success, ) = msg.sender.call{value: amount}("");
-        require(success, "Ether transfer failed");
-
-        balances[msg.sender] -= amount;
-    }
-
-    function emergencyWithdraw() external {
-        uint256 bal = balances[msg.sender];
-        balances[msg.sender] = 0;
-        (bool success, ) = msg.sender.call{value: bal}("");
-        require(success, "Transfer failed");
-    }
-}
-`;
-
 function WorkspaceContent() {
   const searchParams = useSearchParams();
   const analysisIdParam = searchParams.get("analysisId");
   const contractIdParam = searchParams.get("contractId");
 
-  const [code, setCode] = useState(SAMPLE_VAULT_CONTRACT);
-  const [contractName, setContractName] = useState("VaultRouter.sol");
+  const [code, setCode] = useState("");
+  const [contractName, setContractName] = useState("Contract.sol");
   const [compilerVersion, setCompilerVersion] = useState("0.8.20");
   const [activeTab, setActiveTab] = useState<"code" | "flow" | "execution" | "history">("code");
-  const [highlightLine, setHighlightLine] = useState<number>(20);
+  const [highlightLine, setHighlightLine] = useState<number | undefined>(undefined);
   const [findings, setFindings] = useState<Finding[]>([]);
   const [loading, setLoading] = useState(false);
   const [analysisStatus, setAnalysisStatus] = useState<string>("ready");
@@ -72,18 +43,6 @@ function WorkspaceContent() {
 
     async function loadWorkspaceData() {
       if (!analysisIdParam) {
-        // Fallback: try to fetch latest findings
-        try {
-          const res = await api.getFindings();
-          if (res && res.length > 0) {
-            setFindings(res);
-            if (res[0].line_number) {
-              setHighlightLine(res[0].line_number);
-            }
-          }
-        } catch {
-          // Keep defaults
-        }
         return;
       }
 

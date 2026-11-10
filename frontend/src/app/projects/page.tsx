@@ -19,10 +19,7 @@ export default function ProjectsPage() {
         const res = await getProjects();
         setProjects(res || []);
       } catch (e) {
-        setProjects([
-          { id: "1", name: "DeFi Vault Protocol", created_at: "2026-03-20" } as any,
-          { id: "2", name: "Staking Pool v2", created_at: "2026-03-18" } as any,
-        ]);
+        setProjects([]);
       } finally {
         setLoading(false);
       }
@@ -57,6 +54,20 @@ export default function ProjectsPage() {
             <div className="neo-card p-6 space-y-3">
               <Skeleton className="h-6 w-1/2" />
               <Skeleton className="h-4 w-full" />
+            </div>
+          ) : projects.length === 0 ? (
+            <div className="col-span-full neo-card p-12 text-center space-y-3 bg-er-surface">
+              <FolderGit2 className="w-12 h-12 text-er-text-secondary mx-auto" />
+              <h3 className="font-display font-bold text-base text-er-text">No Projects Ingested Yet</h3>
+              <p className="text-xs font-mono text-er-text-secondary max-w-md mx-auto">
+                Create a new project or upload a Solidity contract suite in the Visual Security Explorer to begin security analysis.
+              </p>
+              <Link
+                href="/visual-explorer"
+                className="inline-flex neo-btn bg-er-accent text-er-text font-bold text-xs px-4 py-2 mt-2"
+              >
+                <span>Go to Visual Security Explorer</span>
+              </Link>
             </div>
           ) : (
             projects.map((p) => (

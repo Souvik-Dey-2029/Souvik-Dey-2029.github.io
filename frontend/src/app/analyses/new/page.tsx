@@ -45,7 +45,7 @@ contract VaultRouter {
 
     try {
       // 1. Get or create audit project
-      let projects = await api.getProjects();
+      const projects = await api.getProjects();
       let project = projects && projects.length > 0 ? projects[0] : null;
 
       if (!project) {
@@ -62,8 +62,9 @@ contract VaultRouter {
 
       // 4. Navigate to workspace with active analysis context
       router.push(`/workspace?analysisId=${analysis.id}&contractId=${contract.id}`);
-    } catch (err: any) {
-      setErrorMessage(err.message || "Failed to trigger analysis. Please check source code and try again.");
+    } catch (err: unknown) {
+      const e = err as Error;
+      setErrorMessage(e.message || "Failed to trigger analysis. Please check source code and try again.");
       setIsSubmitting(false);
     }
   };
@@ -76,7 +77,7 @@ contract VaultRouter {
             <h1 className="font-display text-2xl font-black text-er-text tracking-tight">
               Submit Contract for Analysis
             </h1>
-            <span className="text-er-danger font-display font-black text-xl">///</span>
+            <span className="text-er-danger font-display font-black text-xl">{'///'}</span>
           </div>
           <p className="text-xs text-er-text-secondary font-medium">
             Upload raw Solidity source code to trigger compiler-aware Slither static analysis and historical exploit correlation.

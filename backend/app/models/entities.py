@@ -669,3 +669,46 @@ class ProcessedWebhookEvent(Base):
     event_id: Mapped[str] = mapped_column(Text, unique=True, index=True, nullable=False)
     event_type: Mapped[str] = mapped_column(Text, nullable=False)
     processed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=get_utc_now)
+
+
+class VisualAnalysisArtifact(Base):
+    """
+    Persists Visual Security Explorer graph topology, attack paths, dependency trees,
+    and analysis metadata associated with an analysis and project.
+    """
+    __tablename__ = "visual_analysis_artifacts"
+
+    id: Mapped[str] = mapped_column(GUID(), primary_key=True, default=generate_uuid)
+    project_id: Mapped[str] = mapped_column(GUID(), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    analysis_id: Mapped[str] = mapped_column(GUID(), ForeignKey("analyses.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id: Mapped[str] = mapped_column(GUID(), nullable=False, index=True)
+    graph_data: Mapped[Optional[dict]] = mapped_column(JSONB, nullable=True)
+    attack_paths: Mapped[Optional[list]] = mapped_column(JSONB, nullable=True)
+    dependency_info: Mapped[Optional[dict]] = mapped_column(JSONB, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=get_utc_now)
+
+    # Relationships
+    project: Mapped["Project"] = relationship("Project")
+    analysis: Mapped["Analysis"] = relationship("Analysis")
+
+
+class FindingReviewStatus(Base):
+    """
+    Durable persistence and audit trail for finding review statuses,
+    reviewer identity, notes, and transition timestamps.
+    """
+    __tablename__ = "finding_review_statuses"
+
+    id: Mapped[str] = mapped_column(GUID(), primary_key=True, default=generate_uuid)
+    finding_id: Mapped[str] = mapped_column(GUID(), ForeignKey("findings.id", ondelete="CASCADE"), nullable=False, index=True)
+    project_id: Mapped[str] = mapped_column(GUID(), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id: Mapped[str] = mapped_column(GUID(), nullable=False, index=True)
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="OPEN")  # OPEN, UNDER_REVIEW, FIXED_PENDING_VERIFICATION, VERIFIED_FIXED, ACCEPTED_RISK
+    notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    updated_by: Mapped[str] = mapped_column(GUID(), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=get_utc_now, onupdate=get_utc_now)
+
+    # Relationships
+    finding: Mapped["Finding"] = relationship("Finding")
+    project: Mapped["Project"] = relationship("Project")
+

@@ -74,7 +74,8 @@ class SlitherIntegrationService:
         source_code: str,
         filename: str = "Contract.sol",
         compiler_version: Optional[str] = None,
-        timeout_seconds: int = 45
+        timeout_seconds: int = 45,
+        target_dir: Optional[str] = None
     ) -> SlitherRunResult:
         """
         Compiles and executes Slither against the provided Solidity source code.
@@ -116,13 +117,18 @@ class SlitherIntegrationService:
                 is_genuine_slither=False
             )
 
-        # Execute analysis in isolated temporary workspace
-        with tempfile.TemporaryDirectory(prefix="slither_scan_") as tmpdir:
-            file_path = os.path.join(tmpdir, filename)
-            json_output_path = os.path.join(tmpdir, "slither_output.json")
+        # Execute analysis in isolated or specified workspace
+        use_custom_dir = target_dir and os.path.exists(target_dir)
+        workspace = target_dir if use_custom_dir else tempfile.mkdtemp(prefix="slither_scan_")
 
-            with open(file_path, "w", encoding="utf-8") as f:
-                f.write(source_code)
+        try:
+            file_path = os.path.join(workspace, filename)
+            json_output_path = os.path.join(workspace, "slither_output.json")
+
+            if not os.path.exists(file_path):
+                os.makedirs(os.path.dirname(file_path), exist_ok=True)
+                with open(file_path, "w", encoding="utf-8") as f:
+                    f.write(source_code)
 
             # Build command line
             if isinstance(self.slither_bin, str) and " -m slither" in self.slither_bin:
@@ -150,7 +156,7 @@ class SlitherIntegrationService:
             try:
                 proc = subprocess.run(
                     cmd,
-                    cwd=tmpdir,
+                    cwd=workspace,
                     capture_output=True,
                     text=True,
                     timeout=timeout_seconds,
@@ -214,5 +220,8 @@ class SlitherIntegrationService:
                     compiler_used=resolved_version,
                     is_genuine_slither=True
                 )
+        finally:
+            if not use_custom_dir and os.path.exists(workspace):
+                shutil.rmtree(workspace, ignore_errors=True)
 
 slither_service = SlitherIntegrationService()
