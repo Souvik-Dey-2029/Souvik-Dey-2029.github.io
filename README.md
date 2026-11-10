@@ -4,10 +4,11 @@
 
 ExploitReplay is a smart-contract security investigation platform engineered to help developers analyze and audit Solidity smart contracts by combining:
 
-- **Static Security Analysis**: AST linting, control flow mapping, and taint propagation for vulnerability detection.
+- **Static Security Analysis**: Slither 0.11.6 static analysis, compiler pragma resolution, AST linting, and taint propagation.
+- **Dynamic EVM Replay**: Controlled Foundry/Anvil test execution with network-isolated local EVM instances, hierarchical call trace extraction, and empirical vulnerability verification.
 - **Historical Exploit Intelligence**: Curated corpus of real-world Web3 exploits, post-mortems, and attack preconditions.
 - **Retrieval-Augmented Generation (RAG)**: Context-grounded explanation and verification using Supabase pgvector.
-- **Controlled Security Testing**: Sandboxed Foundry/Anvil test execution with network isolation.
+- **Comparative Patch Verification**: Automated regression testing proving whether security patches neutralize vulnerabilities while preserving intended business logic.
 - **Remediation & Reports**: Actionable code diffs, audit reports, and invariant recommendations.
 
 ---
@@ -145,6 +146,19 @@ ExploitReplay uses **Supabase PostgreSQL** with strict Row Level Security (RLS):
 - **Never Trust Frontend User IDs**: All protected FastAPI endpoints resolve user identity exclusively through verified Supabase JWT Bearer tokens (`sub` claim).
 - **Subprocess & Sandbox Isolation**: Solidity code is treated as untrusted input. Analysis and future test executions run within isolated containers without network egress.
 - **No Fabricated Evidence**: Findings represent genuine AST taint analysis, control-flow checks, and curated historical incident signatures (e.g. The DAO, Lendf.Me, Parity).
+
+---
+
+## Dynamic EVM Replay & Foundry/Anvil Integration
+
+ExploitReplay features a dedicated, local EVM replay engine to empirically verify findings:
+
+- **Isolated Anvil Daemon**: Spawns ephemeral, local Anvil nodes with automated port assignment and JSON-RPC health verification (`eth_blockNumber`).
+- **Contract Deployment & Test Harness**: Deploys compiled contract bytecode onto the local EVM and runs controlled test scenarios via Forge.
+- **Hierarchical Call Traces**: Parses `-vvv` execution traces into an interactive call tree (caller, target, gas, and revert analysis).
+- **Asynchronous Execution Stepper**: 7-stage live progress stepper (`initializing` → `compiling` → `booting_evm` → `deploying` → `executing_test` → `analyzing_traces` → `completed`).
+- **Safety First**: Runs strictly in local sandbox environments with zero network access and automatic process cleanup.
+- **Documentation**: See [docs/dynamic-replay.md](docs/dynamic-replay.md) for architecture, API specifications, and usage instructions.
 
 ---
 

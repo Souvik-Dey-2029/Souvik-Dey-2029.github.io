@@ -4,6 +4,7 @@ Converts raw Slither JSON detector results into a normalized internal schema,
 maps detector IDs to standard vulnerability categories, and extracts source mappings.
 """
 
+import re
 from dataclasses import dataclass, field
 from typing import List, Dict, Any, Optional
 
@@ -144,6 +145,10 @@ class SlitherFindingsNormalizer:
                 affected_contract = el_name
             elif el_type == "function" and not affected_function:
                 affected_function = el_name
+            elif not affected_function and el.get("type_specific_fields"):
+                parent = el.get("type_specific_fields", {}).get("parent", {})
+                if parent.get("type") == "function" and parent.get("name"):
+                    affected_function = parent.get("name")
 
             source_map = el.get("source_mapping", {})
             if source_map:
@@ -164,6 +169,15 @@ class SlitherFindingsNormalizer:
         dedup_node_lines = sorted(list(set(node_lines)))
         line_start = dedup_node_lines[0] if dedup_node_lines else (dedup_lines[0] if dedup_lines else None)
         line_end = dedup_lines[-1] if len(dedup_lines) > 1 else line_start
+
+        # Fallback to regex on description if affected_function still not extracted
+        if not affected_function and description:
+            m = re.search(r'\b[A-Za-z0-9_]+\.([A-Za-z0-9_]+)\(', description)
+            if m:
+                affected_function = m.group(1)
+            elif "reentrancy" in check_name.lower():
+                if re.search(r'\bwithdraw', description, re.IGNORECASE):
+                    affected_function = "withdraw"
 
         # Build clean title
         title = f"Slither [{check_name}]: {category}"

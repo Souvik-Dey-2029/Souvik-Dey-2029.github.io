@@ -1,11 +1,11 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { AppShell } from "@/components/layout/AppShell";
 import { Badge } from "@/components/ui/Badge";
-import { getInvestigation } from "@/lib/api";
+import { getInvestigation, createReplay } from "@/lib/api";
 import { InvestigationData } from "@/types";
 import {
   ShieldAlert,
@@ -18,16 +18,37 @@ import {
   FileCode2,
   ExternalLink,
   AlertTriangle,
-  ArrowLeft
+  ArrowLeft,
+  Cpu,
+  Loader2
 } from "lucide-react";
 
 export default function InvestigationDetailPage() {
   const params = useParams();
+  const router = useRouter();
   const findingId = typeof params?.id === "string" ? params.id : "";
   const [data, setData] = useState<InvestigationData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"incidents" | "code" | "patch">("incidents");
+  const [launchingReplay, setLaunchingReplay] = useState(false);
+
+  const handleLaunchReplay = async () => {
+    if (!findingId) return;
+    try {
+      setLaunchingReplay(true);
+      const res = await createReplay({
+        findingId: findingId,
+      });
+      if (res && res.id) {
+        router.push(`/replays/${res.id}`);
+      }
+    } catch (err: any) {
+      alert("Failed to initiate EVM replay: " + (err.message || String(err)));
+    } finally {
+      setLaunchingReplay(false);
+    }
+  };
 
   const loadData = async () => {
     if (!findingId) return;
@@ -77,6 +98,21 @@ export default function InvestigationDetailPage() {
             <h1 className="font-display text-2xl sm:text-3xl font-black text-er-text tracking-tight">
               {data?.finding ? data.finding.title : "Security Finding Investigation"}
             </h1>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleLaunchReplay}
+              disabled={launchingReplay}
+              className="neo-btn bg-er-accent text-er-text font-bold text-xs px-4 py-2 flex items-center gap-2 shadow-er-sm disabled:opacity-50 hover:bg-er-accent-dark transition-colors"
+            >
+              {launchingReplay ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Cpu className="w-4 h-4" />
+              )}
+              <span>{launchingReplay ? "Launching Replay..." : "Replay in EVM Sandbox"}</span>
+            </button>
           </div>
         </div>
 

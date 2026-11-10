@@ -38,10 +38,14 @@ uploads/
 storage/
 temp/
 artifacts/
+backend/bin/
 
 # Logs
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 *.log
+
+# Root-level orphaned lockfile (from project restructuring – not part of any package)
+/package-lock.json
 

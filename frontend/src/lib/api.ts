@@ -10,6 +10,11 @@ import type {
   VerificationStatus,
   ExploitIncident,
   ReplayExecution,
+  ReplayListItem,
+  ReplayStatus,
+  ReplayDetails,
+  ReplayReport,
+  StructuredTraceStep,
   PatchVerificationResult,
   PaymentEntitlement
 } from "@/types";
@@ -268,6 +273,58 @@ export const api = {
     return apiRequest<ReplayExecution>(`/api/v1/replays/${executionId}`);
   },
 
+  // Dynamic EVM Replay (Anvil + Foundry)
+  getReplays: async (): Promise<ReplayListItem[]> => {
+    return apiRequest<ReplayListItem[]>("/api/v1/replays");
+  },
+
+  createReplay: async (params: {
+    findingId?: string;
+    contractId?: string;
+    projectId?: string;
+    incidentId?: string;
+    customHarness?: string;
+    compilerVersion?: string;
+  }): Promise<ReplayStatus> => {
+    return apiRequest<ReplayStatus>("/api/v1/replays", {
+      method: "POST",
+      body: JSON.stringify({
+        finding_id: params.findingId,
+        contract_id: params.contractId,
+        project_id: params.projectId,
+        incident_id: params.incidentId,
+        custom_harness: params.customHarness,
+        compiler_version: params.compilerVersion,
+      }),
+    });
+  },
+
+  getReplayStatus: async (executionId: string): Promise<ReplayStatus> => {
+    return apiRequest<ReplayStatus>(`/api/v1/replays/${executionId}/status`);
+  },
+
+  getReplayTraces: async (executionId: string): Promise<{
+    id: string;
+    execution_trace?: string | null;
+    structured_traces: StructuredTraceStep[];
+    raw_stdout?: string | null;
+    raw_stderr?: string | null;
+  }> => {
+    return apiRequest(`/api/v1/replays/${executionId}/traces`);
+  },
+
+  getReplayReport: async (executionId: string): Promise<ReplayReport> => {
+    return apiRequest<ReplayReport>(`/api/v1/replays/${executionId}/report`);
+  },
+
+  getReplayDetails: async (executionId: string): Promise<ReplayDetails> => {
+    return apiRequest<ReplayDetails>(`/api/v1/replays/${executionId}`);
+  },
+
+  cancelReplay: async (executionId: string): Promise<{ id: string; cancelled: boolean; message: string }> => {
+    return apiRequest(`/api/v1/replays/${executionId}/cancel`, { method: "POST" });
+  },
+
   // Comparative Patch Verification
   verifyPatch: async (
     findingId: string,
@@ -377,6 +434,13 @@ export const {
   retrieveIncidents,
   executeReplay,
   getReplay,
+  getReplays,
+  createReplay,
+  getReplayStatus,
+  getReplayTraces,
+  getReplayReport,
+  getReplayDetails,
+  cancelReplay,
   verifyPatch,
   getPaymentConfig,
   getPlansCatalog,

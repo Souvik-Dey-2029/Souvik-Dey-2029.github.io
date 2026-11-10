@@ -448,7 +448,7 @@ class TestExecution(Base):
     finding_id: Mapped[str] = mapped_column(GUID(), ForeignKey("findings.id", ondelete="CASCADE"), nullable=False, index=True)
     incident_id: Mapped[Optional[str]] = mapped_column(GUID(), ForeignKey("exploit_incidents.id", ondelete="SET NULL"), nullable=True, index=True)
     user_id: Mapped[str] = mapped_column(GUID(), nullable=False, index=True)
-    execution_status: Mapped[str] = mapped_column(Text, default="PENDING")  # PENDING, RUNNING, REPRODUCED, NOT_REPRODUCED, INCONCLUSIVE, FAILED
+    execution_status: Mapped[str] = mapped_column(Text, default="PENDING")  # PENDING, RUNNING, REPRODUCED, NOT_REPRODUCED, TEST_EXECUTION_FAILED, INCONCLUSIVE, FAILED
     execution_environment: Mapped[str] = mapped_column(Text, default="foundry")
     execution_trace: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     gas_used: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
@@ -486,7 +486,13 @@ class TestExecution(Base):
 
     @property
     def status(self) -> str:
-        return getattr(self, "_status", None) or ("completed" if self.execution_status in ("REPRODUCED", "NOT_REPRODUCED") else self.execution_status.lower())
+        if getattr(self, "_status", None):
+            return self._status
+        if self.execution_status in ("REPRODUCED", "NOT_REPRODUCED", "INCONCLUSIVE"):
+            return "completed"
+        if self.execution_status == "TEST_EXECUTION_FAILED":
+            return "failed"
+        return self.execution_status.lower()
 
     @status.setter
     def status(self, value: str) -> None:
