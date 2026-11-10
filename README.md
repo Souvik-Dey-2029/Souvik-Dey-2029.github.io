@@ -1,6 +1,16 @@
 # ExploitReplay
 ### Historical Exploit Intelligence & Security Regression Platform for Solidity Smart Contracts
 
+> **Evidence-Based Smart Contract Security Investigation Platform**
+
+ExploitReplay is a smart-contract security investigation platform engineered to help developers analyze and audit Solidity smart contracts by combining:
+
+- **Static Security Analysis**: Slither 0.11.6 static analysis, compiler pragma resolution, AST linting, and taint propagation.
+- **Dynamic EVM Replay**: Controlled Foundry/Anvil test execution with network-isolated local EVM instances, hierarchical call trace extraction, and empirical vulnerability verification.
+- **Historical Exploit Intelligence**: Curated corpus of real-world Web3 exploits, post-mortems, and attack preconditions.
+- **Retrieval-Augmented Generation (RAG)**: Context-grounded explanation and verification using Supabase pgvector.
+- **Comparative Patch Verification**: Automated regression testing proving whether security patches neutralize vulnerabilities while preserving intended business logic.
+- **Remediation & Reports**: Actionable code diffs, audit reports, and invariant recommendations.
 [![Python 3.12 | 3.13 | 3.14](https://img.shields.io/badge/Python-3.12%20%7C%203.13%20%7C%203.14-blue?logo=python&logoColor=white)](https://python.org)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
 [![Next.js 16](https://img.shields.io/badge/Next.js-16.4.3-black?logo=next.js&logoColor=white)](https://nextjs.org)
@@ -390,6 +400,30 @@ ExploitReplay maintains continuous automated test coverage across the full stack
 - `backend/tests/test_vse_connectivity_and_cors.py` (4 tests): CORS headers, pasted code submission, and invalid ZIP rejection.
 - `backend/tests/test_vse_ingestion.py` (3 tests): Safe ZIP extraction, Zip-Slip attack defense, and relative dependency resolution.
 - `backend/tests/test_api.py`, `test_auth_jwt.py`, `test_slither_integration.py`, `test_paypal_checkout.py`, `test_patch_verification.py`, `test_vulnerability_engine_accuracy.py` (91 tests): Authentication, historical correlation, PayPal checkout, and patch verification.
+
+---
+
+## Dynamic EVM Replay & Foundry/Anvil Integration
+
+ExploitReplay features a dedicated, local EVM replay engine to empirically verify findings:
+
+- **Isolated Anvil Daemon**: Spawns ephemeral, local Anvil nodes with automated port assignment and JSON-RPC health verification (`eth_blockNumber`).
+- **Contract Deployment & Test Harness**: Deploys compiled contract bytecode onto the local EVM and runs controlled test scenarios via Forge.
+- **Hierarchical Call Traces**: Parses `-vvv` execution traces into an interactive call tree (caller, target, gas, and revert analysis).
+- **Asynchronous Execution Stepper**: 7-stage live progress stepper (`initializing` → `compiling` → `booting_evm` → `deploying` → `executing_test` → `analyzing_traces` → `completed`).
+- **Safety First**: Runs strictly in local sandbox environments with zero network access and automatic process cleanup.
+- **Documentation**: See [docs/dynamic-replay.md](docs/dynamic-replay.md) for architecture, API specifications, and usage instructions.
+
+---
+
+## PayPal Monetization & Checkout Integration
+
+ExploitReplay integrates PayPal REST API v2 (Orders v2) for subscription and pay-per-analysis monetization:
+
+- **Server-Enforced Catalog**: Three pricing tiers (`Basic Scan` @ $19, `Advanced Investigation` @ $49, and `Full Validation` @ $99 in beta). Prices and entitlements are strictly server-side.
+- **Verification & Capture**: Frontend initiates orders via backend, PayPal JS SDK renders the checkout buttons, and backend verifies amounts and currencies before provisioning entitlements.
+- **Idempotency & Webhooks**: Handlers for `PAYMENT.CAPTURE.COMPLETED`, `DENIED`, `REFUNDED`, and `REVERSED` with event deduplication.
+- **Documentation**: See [PAYPAL_SETUP.md](PAYPAL_SETUP.md) for sandbox test accounts, webhook registration, and live deployment configuration.
 
 ---
 

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { AppShell } from "@/components/layout/AppShell";
 import { SolidityEditor } from "@/components/ui/SolidityEditor";
 import { Badge } from "@/components/ui/Badge";
@@ -17,7 +18,8 @@ import {
   Bug,
   ChevronRight,
   Loader2,
-  AlertCircle
+  AlertCircle,
+  Cpu
 } from "lucide-react";
 
 function WorkspaceContent() {
@@ -61,7 +63,7 @@ function WorkspaceContent() {
           try {
             const status = await api.getAnalysisStatus(analysisIdParam);
             setAnalysisStatus(status.status);
-            setStatusMessage(status.current_stage || null);
+            setStatusMessage(status.current_stage || (status as any).summary || null);
 
             if (status.status === "completed" || status.status === "failed") {
               clearInterval(intervalId);
@@ -120,7 +122,7 @@ function WorkspaceContent() {
         try {
           const st = await api.getAnalysisStatus(analysis.id);
           setAnalysisStatus(st.status);
-          setStatusMessage(st.current_stage || null);
+          setStatusMessage(st.current_stage || (st as any).summary || null);
 
           if (st.status === "completed" || st.status === "failed") {
             clearInterval(interval);
@@ -160,19 +162,29 @@ function WorkspaceContent() {
           )}
         </div>
 
-        <button
-          onClick={handleRunAnalysis}
-          disabled={loading}
-          className="neo-btn bg-er-accent text-er-text font-bold text-xs px-4 py-2 flex items-center gap-1.5 shadow-er-sm disabled:opacity-50"
-        >
-          {loading ? (
-            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-          ) : (
-            <Play className="w-3.5 h-3.5 fill-current" />
-          )}
-          <span>{loading ? "Analyzing..." : "Run Analysis"}</span>
-          <span>&gt;</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <Link
+            href="/replays"
+            className="neo-btn bg-er-surface border-2 border-er-border text-er-text font-bold text-xs px-3 py-2 flex items-center gap-1.5 shadow-er-sm hover:bg-er-accent transition-colors"
+          >
+            <Cpu className="w-3.5 h-3.5" />
+            <span>EVM Replays</span>
+          </Link>
+
+          <button
+            onClick={handleRunAnalysis}
+            disabled={loading}
+            className="neo-btn bg-er-accent text-er-text font-bold text-xs px-4 py-2 flex items-center gap-1.5 shadow-er-sm disabled:opacity-50"
+          >
+            {loading ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Play className="w-3.5 h-3.5 fill-current" />
+            )}
+            <span>{loading ? "Analyzing..." : "Run Analysis"}</span>
+            <span>&gt;</span>
+          </button>
+        </div>
       </div>
 
       {/* 3-Column / IDE Layout Grid */}
@@ -288,6 +300,16 @@ function WorkspaceContent() {
                   <p className="text-[11px] text-er-text-secondary line-clamp-2 leading-relaxed">
                     {f.description}
                   </p>
+                  <div className="pt-1 flex items-center justify-between border-t border-er-border/50 text-[10px] font-mono">
+                    <Link
+                      href={`/investigations/${f.id}`}
+                      onClick={(e) => e.stopPropagation()}
+                      className="text-er-accent-dark hover:underline font-bold flex items-center gap-1"
+                    >
+                      <span>Investigate &amp; Replay</span>
+                      <span>&rarr;</span>
+                    </Link>
+                  </div>
                 </div>
               ))
             )}

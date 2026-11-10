@@ -176,6 +176,74 @@ export interface ReplayExecution {
   created_at: string;
 }
 
+export interface ReplayStatus {
+  id: string;
+  status: string;
+  stage: string;
+  progress_percent: number;
+  result_state?: ReplayResultState | null;
+  error_message?: string | null;
+  started_at?: string | null;
+  completed_at?: string | null;
+}
+
+export interface StructuredTraceStep {
+  depth: number;
+  call_type: string;
+  caller: string;
+  target: string;
+  value_eth: string;
+  function_name: string;
+  gas_used?: number | null;
+  status: string;
+  revert_reason?: string | null;
+  subcalls: StructuredTraceStep[];
+}
+
+export interface ReplayReport {
+  id: string;
+  project_id?: string | null;
+  contract_name?: string | null;
+  result_state: ReplayResultState;
+  verdict_badge: string;
+  duration_ms?: number | null;
+  report: Record<string, any>;
+  markdown_report: string;
+}
+
+export interface ReplayDetails extends ReplayExecution {
+  project_id?: string | null;
+  contract_id?: string | null;
+  contract_name?: string | null;
+  stage?: string;
+  progress_percent?: number;
+  verdict_badge?: string | null;
+  deployed_contract_address?: string | null;
+  deployment_transaction_hash?: string | null;
+  structured_traces?: StructuredTraceStep[];
+  report?: Record<string, any> | null;
+  markdown_report?: string | null;
+}
+
+export interface ReplayListItem {
+  id: string;
+  finding_id?: string | null;
+  finding_title?: string | null;
+  vulnerability_type?: string | null;
+  severity?: string | null;
+  project_id?: string | null;
+  contract_name?: string | null;
+  status: string;
+  stage?: string;
+  progress_percent: number;
+  result_state: ReplayResultState;
+  verdict_badge?: string | null;
+  gas_used?: number | null;
+  duration_ms?: number | null;
+  created_at: string;
+  executed_at?: string | null;
+}
+
 export interface PatchVerificationResult {
   id: string;
   test_execution_id: string;
