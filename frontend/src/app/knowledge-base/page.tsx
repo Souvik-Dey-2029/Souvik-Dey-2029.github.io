@@ -26,33 +26,42 @@ const CATEGORIES = [
   "Flash Loan",
 ];
 
-const FALLBACK_INCIDENTS = [
+const FALLBACK_INCIDENTS: ExploitIncident[] = [
   {
     id: "EXP-2021-004-CREAM",
+    incident_id: "EXP-2021-004-CREAM",
     name: "Cream Finance Flash Loan Exploit",
-    category: "Oracle Manipulation",
+    vulnerability_category: "Oracle Manipulation",
     root_cause:
       "Manipulable price computation from pool reserves and price vulnerabilities during multi-borrow workflows.",
-    amount_lost: "$130,000,000",
-    has_poc: true,
+    loss_amount_usd: "$130,000,000",
+    mitigation: "Use decentralized TWAP oracles and secure reentrancy guards on all pool borrow paths.",
+    verification_status: "verified",
+    created_at: new Date().toISOString(),
   },
   {
     id: "EXP-2017-003-PARITY",
+    incident_id: "EXP-2017-003-PARITY",
     name: "Parity Multisig Wallet Freeze",
-    category: "Access Control",
+    vulnerability_category: "Access Control",
     root_cause:
       "Uninitialized library contract permitted an unauthenticated user to invoke initWallet() and subsequently kill the logic contract.",
-    amount_lost: "$150,000,000",
-    has_poc: true,
+    loss_amount_usd: "$150,000,000",
+    mitigation: "Ensure library contracts are explicitly initialized in constructors and disable selfdestruct.",
+    verification_status: "verified",
+    created_at: new Date().toISOString(),
   },
   {
     id: "EXP-2016-001-THEDAO",
+    incident_id: "EXP-2016-001-THEDAO",
     name: "The DAO Reentrancy Hack",
-    category: "Reentrancy",
+    vulnerability_category: "Reentrancy",
     root_cause:
       "Recursive splitDAO calls permitted repeated ether transfers before internal balance deduction.",
-    amount_lost: "$60,000,000",
-    has_poc: true,
+    loss_amount_usd: "$60,000,000",
+    mitigation: "Follow Checks-Effects-Interactions pattern and use nonReentrant mutex guards.",
+    verification_status: "verified",
+    created_at: new Date().toISOString(),
   },
 ];
 
@@ -81,9 +90,10 @@ export default function KnowledgeBasePage() {
   }, []);
 
   const filteredIncidents = incidents.filter((inc) => {
+    const category = inc.vulnerability_category || "";
     const matchesCat =
       selectedCategory === "All" ||
-      inc.category?.toLowerCase() === selectedCategory.toLowerCase();
+      category.toLowerCase() === selectedCategory.toLowerCase();
     const matchesSearch =
       (inc.name || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
       (inc.root_cause || "").toLowerCase().includes(searchQuery.toLowerCase());
@@ -153,7 +163,7 @@ export default function KnowledgeBasePage() {
                     <span className="text-xs font-mono font-bold text-er-text-secondary">
                       {incident.id}
                     </span>
-                    <Badge variant="medium">{incident.category}</Badge>
+                    <Badge variant="medium">{incident.vulnerability_category}</Badge>
                   </div>
                   <h3 className="font-display font-bold text-lg text-er-text">
                     {incident.name}
@@ -184,7 +194,7 @@ export default function KnowledgeBasePage() {
                       Loss Estimate
                     </span>
                     <span className="text-base font-display font-black text-er-danger">
-                      {incident.amount_lost || "$100M+"}
+                      {incident.loss_amount_usd || "$100M+"}
                     </span>
                   </div>
 

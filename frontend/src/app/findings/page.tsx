@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { AppShell } from "@/components/layout/AppShell";
-import { Badge } from "@/components/ui/Badge";
+import { Badge, BadgeVariant } from "@/components/ui/Badge";
 import { TableRowSkeleton } from "@/components/ui/Skeleton";
 import { getFindings } from "@/lib/api";
 import { Finding } from "@/types";
@@ -92,7 +92,7 @@ export default function FindingsPage() {
                 >
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <Badge variant={f.severity as string}>{f.severity}</Badge>
+                      <Badge variant={(f.severity?.toLowerCase() as BadgeVariant) || "neutral"}>{f.severity}</Badge>
                       <span className="font-display font-bold text-sm text-er-text">
                         {f.title}
                       </span>
