@@ -32,7 +32,7 @@ const FALLBACK_INCIDENTS: ExploitIncident[] = [
     root_cause:
       "Manipulable price computation from pool reserves and price vulnerabilities during multi-borrow workflows.",
     loss_amount_usd: "$130,000,000",
-    mitigation: "Use manipulation-resistant oracle pricing and validate collateral during multi-borrow flows.",
+    mitigation: "Use decentralized TWAP oracles and secure reentrancy guards on all pool borrow paths.",
     verification_status: "verified",
     created_at: "2021-10-27T00:00:00.000Z",
   },
@@ -44,7 +44,7 @@ const FALLBACK_INCIDENTS: ExploitIncident[] = [
     root_cause:
       "Uninitialized library contract permitted an unauthenticated user to invoke initWallet() and subsequently kill the logic contract.",
     loss_amount_usd: "$150,000,000",
-    mitigation: "Initialize implementation contracts and restrict library initialization and destruction methods.",
+    mitigation: "Ensure library contracts are explicitly initialized in constructors and disable selfdestruct.",
     verification_status: "verified",
     created_at: "2017-11-06T00:00:00.000Z",
   },
@@ -56,7 +56,7 @@ const FALLBACK_INCIDENTS: ExploitIncident[] = [
     root_cause:
       "Recursive splitDAO calls permitted repeated ether transfers before internal balance deduction.",
     loss_amount_usd: "$60,000,000",
-    mitigation: "Apply checks-effects-interactions and use a reentrancy guard around value transfers.",
+    mitigation: "Follow Checks-Effects-Interactions pattern and use nonReentrant mutex guards.",
     verification_status: "verified",
     created_at: "2016-06-17T00:00:00.000Z",
   },
@@ -87,9 +87,10 @@ export default function KnowledgeBasePage() {
   }, []);
 
   const filteredIncidents = incidents.filter((inc) => {
+    const category = inc.vulnerability_category || "";
     const matchesCat =
       selectedCategory === "All" ||
-      inc.vulnerability_category.toLowerCase() === selectedCategory.toLowerCase();
+      category.toLowerCase() === selectedCategory.toLowerCase();
     const matchesSearch =
       (inc.name || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
       (inc.root_cause || "").toLowerCase().includes(searchQuery.toLowerCase());
