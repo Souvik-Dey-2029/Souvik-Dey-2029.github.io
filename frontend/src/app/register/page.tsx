@@ -42,8 +42,8 @@ export default function RegisterPage() {
       } else {
         login(email, "dev_authenticated_jwt_token");
       }
-    } catch (err: any) {
-      setErrorMessage(err?.message || "Registration failed. Please try again.");
+    } catch (err: unknown) {
+      setErrorMessage(err instanceof Error ? err.message : "Registration failed. Please try again.");
       setLoading(false);
     }
   };

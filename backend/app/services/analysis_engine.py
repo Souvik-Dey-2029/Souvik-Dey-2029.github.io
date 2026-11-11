@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from datetime import datetime, timezone
 from typing import List, Dict, Any, Optional, Set, Tuple
 from sqlalchemy import select
@@ -7,6 +8,8 @@ from app.models.entities import Analysis, AnalysisJob, Finding, Contract
 from app.core.database import AsyncSessionLocal
 from app.services.solidity_ast import solidity_intelligence, FunctionNode, ContractStructure
 from app.services.slither_runner import slither_service, SlitherRunResult
+
+logger = logging.getLogger("exploitreplay.analysis")
 
 def get_utc_now() -> datetime:
     # Returns the current datetime in UTC timezone
@@ -54,11 +57,22 @@ class SecurityAnalysisEngine:
 
             # Stage 1: Slither Static Analysis Execution
             compiler_ver = contract.solidity_version if contract else None
-            slither_result = slither_service.analyze_source(
-                source,
-                filename=file_name,
-                compiler_version=compiler_ver
-            )
+            try:
+                slither_result = slither_service.analyze_source(
+                    source,
+                    filename=file_name,
+                    compiler_version=compiler_ver
+                )
+            except Exception as exc:
+                # Do not leave the analysis permanently in `running` or turn an
+                # analyzer crash into a misleading zero-findings result.
+                logger.exception("Slither execution failed for analysis %s", analysis_id)
+                analysis.status = "failed"
+                analysis.completed_at = get_utc_now()
+                analysis.error_message = "Static analysis execution failed."
+                analysis.summary = "Analysis failed while running Slither."
+                await session.commit()
+                return
 
             findings_to_insert: List[Finding] = []
 
@@ -117,6 +131,19 @@ class SecurityAnalysisEngine:
                 analysis.completed_at = get_utc_now()
                 analysis.error_message = slither_result.error_message
                 analysis.summary = f"Analysis failed: {slither_result.error_message}"
+
+            else:
+                logger.error(
+                    "Unexpected Slither status %s for analysis %s",
+                    slither_result.status,
+                    analysis_id,
+                )
+                analysis.status = "failed"
+                analysis.completed_at = get_utc_now()
+                analysis.error_message = slither_result.error_message or (
+                    f"Slither returned unexpected status: {slither_result.status}"
+                )
+                analysis.summary = "Analysis failed while running Slither."
 
             # Deduplicate findings
             seen_keys: Set[Tuple[str, str, Optional[int]]] = set()

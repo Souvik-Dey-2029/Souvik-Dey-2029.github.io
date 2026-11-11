@@ -3,11 +3,15 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { AppShell } from "@/components/layout/AppShell";
-import { Badge } from "@/components/ui/Badge";
+import { Badge, BadgeVariant } from "@/components/ui/Badge";
 import { TableRowSkeleton } from "@/components/ui/Skeleton";
 import { getFindings } from "@/lib/api";
 import { Finding } from "@/types";
-import { AlertTriangle, ArrowRight, Filter } from "lucide-react";
+import { ArrowRight } from "lucide-react";
+
+function badgeVariantForSeverity(severity: Finding["severity"]): BadgeVariant {
+  return severity === "informational" ? "info" : severity;
+}
 
 export default function FindingsPage() {
   const [findings, setFindings] = useState<Finding[]>([]);
@@ -19,7 +23,7 @@ export default function FindingsPage() {
       try {
         const res = await getFindings();
         setFindings(res || []);
-      } catch (e) {
+      } catch {
         setFindings([]);
       } finally {
         setLoading(false);
@@ -92,7 +96,7 @@ export default function FindingsPage() {
                 >
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <Badge variant={f.severity as string}>{f.severity}</Badge>
+                      <Badge variant={badgeVariantForSeverity(f.severity)}>{f.severity}</Badge>
                       <span className="font-display font-bold text-sm text-er-text">
                         {f.title}
                       </span>

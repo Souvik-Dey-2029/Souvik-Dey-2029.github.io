@@ -7,12 +7,9 @@ import { Badge } from "@/components/ui/Badge";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import {
   Search,
-  Database,
-  ExternalLink,
   Code2,
   Terminal,
   FileText,
-  DollarSign,
   ChevronRight,
 } from "lucide-react";
 import { getIncidents } from "@/lib/api";
@@ -26,33 +23,42 @@ const CATEGORIES = [
   "Flash Loan",
 ];
 
-const FALLBACK_INCIDENTS = [
+const FALLBACK_INCIDENTS: ExploitIncident[] = [
   {
     id: "EXP-2021-004-CREAM",
+    incident_id: "EXP-2021-004-CREAM",
     name: "Cream Finance Flash Loan Exploit",
-    category: "Oracle Manipulation",
+    vulnerability_category: "Oracle Manipulation",
     root_cause:
       "Manipulable price computation from pool reserves and price vulnerabilities during multi-borrow workflows.",
-    amount_lost: "$130,000,000",
-    has_poc: true,
+    loss_amount_usd: "$130,000,000",
+    mitigation: "Use manipulation-resistant oracle pricing and validate collateral during multi-borrow flows.",
+    verification_status: "verified",
+    created_at: "2021-10-27T00:00:00.000Z",
   },
   {
     id: "EXP-2017-003-PARITY",
+    incident_id: "EXP-2017-003-PARITY",
     name: "Parity Multisig Wallet Freeze",
-    category: "Access Control",
+    vulnerability_category: "Access Control",
     root_cause:
       "Uninitialized library contract permitted an unauthenticated user to invoke initWallet() and subsequently kill the logic contract.",
-    amount_lost: "$150,000,000",
-    has_poc: true,
+    loss_amount_usd: "$150,000,000",
+    mitigation: "Initialize implementation contracts and restrict library initialization and destruction methods.",
+    verification_status: "verified",
+    created_at: "2017-11-06T00:00:00.000Z",
   },
   {
     id: "EXP-2016-001-THEDAO",
+    incident_id: "EXP-2016-001-THEDAO",
     name: "The DAO Reentrancy Hack",
-    category: "Reentrancy",
+    vulnerability_category: "Reentrancy",
     root_cause:
       "Recursive splitDAO calls permitted repeated ether transfers before internal balance deduction.",
-    amount_lost: "$60,000,000",
-    has_poc: true,
+    loss_amount_usd: "$60,000,000",
+    mitigation: "Apply checks-effects-interactions and use a reentrancy guard around value transfers.",
+    verification_status: "verified",
+    created_at: "2016-06-17T00:00:00.000Z",
   },
 ];
 
@@ -71,7 +77,7 @@ export default function KnowledgeBasePage() {
         } else {
           setIncidents(FALLBACK_INCIDENTS);
         }
-      } catch (err) {
+      } catch {
         setIncidents(FALLBACK_INCIDENTS);
       } finally {
         setLoading(false);
@@ -83,7 +89,7 @@ export default function KnowledgeBasePage() {
   const filteredIncidents = incidents.filter((inc) => {
     const matchesCat =
       selectedCategory === "All" ||
-      inc.category?.toLowerCase() === selectedCategory.toLowerCase();
+      inc.vulnerability_category.toLowerCase() === selectedCategory.toLowerCase();
     const matchesSearch =
       (inc.name || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
       (inc.root_cause || "").toLowerCase().includes(searchQuery.toLowerCase());
@@ -153,7 +159,7 @@ export default function KnowledgeBasePage() {
                     <span className="text-xs font-mono font-bold text-er-text-secondary">
                       {incident.id}
                     </span>
-                    <Badge variant="medium">{incident.category}</Badge>
+                    <Badge variant="medium">{incident.vulnerability_category}</Badge>
                   </div>
                   <h3 className="font-display font-bold text-lg text-er-text">
                     {incident.name}
@@ -184,7 +190,7 @@ export default function KnowledgeBasePage() {
                       Loss Estimate
                     </span>
                     <span className="text-base font-display font-black text-er-danger">
-                      {incident.amount_lost || "$100M+"}
+                      {incident.loss_amount_usd || "$100M+"}
                     </span>
                   </div>
 

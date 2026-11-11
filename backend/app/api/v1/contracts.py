@@ -8,7 +8,7 @@ from app.core.database import get_db
 from app.security.auth import get_current_user, AuthenticatedUser
 from app.models.entities import Project, Contract
 from app.schemas.contract import ContractResponse
-from app.services.storage import storage_service
+from app.services.storage import storage_service, StoragePersistenceError
 from app.services.solidity_compiler import solidity_compiler
 
 router = APIRouter(prefix="/contracts", tags=["Contracts"])
@@ -82,9 +82,14 @@ async def upload_contract(
         resolved_compiler = solidity_compiler.resolve_version_from_pragma(detected_pragma)
 
     # 5. Save to storage
-    storage_path = await storage_service.save_contract_file(
-        project_id, filename, content_bytes, user_id=current_user.user_id
-    )
+    try:
+        storage_path = await storage_service.save_contract_file(
+            project_id, filename, content_bytes, user_id=current_user.user_id
+        )
+    except StoragePersistenceError as exc:
+        # Never create a database record that claims an upload succeeded when its
+        # durable object write failed.
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
 
     clean_contract_name = filename.replace(".sol", "")
 

@@ -328,7 +328,10 @@ async def trigger_visual_analysis(
     db.add(artifact)
 
     # Update Analysis status reflecting true pipeline outcome
-    analysis_status = orch_result.status.lower()
+    # The database schema records terminal analysis states as completed/failed.
+    # Pipeline-specific states (for example INVALID_SOURCE) remain in the
+    # response and telemetry, but must not violate the database CHECK constraint.
+    analysis_status = "completed" if orch_result.status == "COMPLETED" else "failed"
     db_analysis.status = analysis_status
     db_analysis.completed_at = get_utc_now()
     if orch_result.error_message:

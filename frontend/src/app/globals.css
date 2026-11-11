@@ -188,7 +188,7 @@ body {
   color: var(--er-code-text);
   border: 2px solid var(--er-border);
   border-radius: var(--er-radius-lg);
-  font-family: var(--font-jetbrains-mono), monospace;
+  font-family: ui-monospace, "Cascadia Code", Consolas, "Liberation Mono", monospace;
 }
 
 /* ============================================

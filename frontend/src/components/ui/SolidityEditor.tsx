@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import Editor, { OnMount } from "@monaco-editor/react";
 
 interface SolidityEditorProps {
@@ -20,6 +20,12 @@ export function SolidityEditor({
   height = "100%",
   className = "",
 }: SolidityEditorProps) {
+  const updateHighlightRef = useRef<(line?: number) => void>(() => {});
+
+  useEffect(() => {
+    updateHighlightRef.current(highlightLine);
+  }, [highlightLine]);
+
   const handleEditorDidMount: OnMount = (editor, monaco) => {
     // Define clean theme matching dark code panel
     monaco.editor.defineTheme("exploit-dark", {
@@ -42,21 +48,28 @@ export function SolidityEditor({
     });
     monaco.editor.setTheme("exploit-dark");
 
-    if (highlightLine) {
-      editor.revealLineInCenter(highlightLine);
-      editor.deltaDecorations(
-        [],
-        [
-          {
-            range: new monaco.Range(highlightLine, 1, highlightLine, 1),
-            options: {
-              isWholeLine: true,
-              className: "bg-er-danger/20 border-l-4 border-er-danger",
+    let decorationIds: string[] = [];
+    updateHighlightRef.current = (line) => {
+      const modelLineCount = editor.getModel()?.getLineCount() ?? 0;
+      const validLine = line && line >= 1 && line <= modelLineCount ? line : undefined;
+      const decorations = validLine
+        ? [
+            {
+              range: new monaco.Range(validLine, 1, validLine, 1),
+              options: {
+                isWholeLine: true,
+                className: "bg-er-danger/20 border-l-4 border-er-danger",
+              },
             },
-          },
-        ]
-      );
-    }
+          ]
+        : [];
+      decorationIds = editor.deltaDecorations(decorationIds, decorations);
+
+      if (validLine) {
+        editor.revealLineInCenter(validLine);
+      }
+    };
+    updateHighlightRef.current(highlightLine);
   };
 
   return (

@@ -8,7 +8,7 @@ export interface GraphNodeData {
   severity?: 'critical' | 'high' | 'medium' | 'low' | 'informational';
   line_start?: number;
   line_end?: number;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, string | number | boolean | string[] | undefined>;
 }
 
 export interface GraphEdgeData {
@@ -18,7 +18,7 @@ export interface GraphEdgeData {
   type: string;
   label?: string;
   is_vulnerable?: boolean;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, string | number | boolean | string[] | undefined>;
 }
 
 export interface SecurityGraphResponse {

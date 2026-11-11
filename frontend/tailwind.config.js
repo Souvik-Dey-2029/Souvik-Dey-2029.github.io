@@ -30,9 +30,9 @@ module.exports = {
         },
       },
       fontFamily: {
-        display: ["var(--font-space-grotesk)", "sans-serif"],
-        sans: ["var(--font-dm-sans)", "sans-serif"],
-        mono: ["var(--font-jetbrains-mono)", "monospace"],
+        display: ["ui-sans-serif", "system-ui", "Segoe UI", "Arial", "sans-serif"],
+        sans: ["ui-sans-serif", "system-ui", "Segoe UI", "Arial", "sans-serif"],
+        mono: ["ui-monospace", "Cascadia Code", "Consolas", "Liberation Mono", "monospace"],
       },
       fontSize: {
         "display-xl": ["3.5rem", { lineHeight: "1.05", fontWeight: "700" }],
