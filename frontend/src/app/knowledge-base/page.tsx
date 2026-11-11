@@ -7,12 +7,9 @@ import { Badge } from "@/components/ui/Badge";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import {
   Search,
-  Database,
-  ExternalLink,
   Code2,
   Terminal,
   FileText,
-  DollarSign,
   ChevronRight,
 } from "lucide-react";
 import { getIncidents } from "@/lib/api";
@@ -37,7 +34,7 @@ const FALLBACK_INCIDENTS: ExploitIncident[] = [
     loss_amount_usd: "$130,000,000",
     mitigation: "Use decentralized TWAP oracles and secure reentrancy guards on all pool borrow paths.",
     verification_status: "verified",
-    created_at: new Date().toISOString(),
+    created_at: "2021-10-27T00:00:00.000Z",
   },
   {
     id: "EXP-2017-003-PARITY",
@@ -49,7 +46,7 @@ const FALLBACK_INCIDENTS: ExploitIncident[] = [
     loss_amount_usd: "$150,000,000",
     mitigation: "Ensure library contracts are explicitly initialized in constructors and disable selfdestruct.",
     verification_status: "verified",
-    created_at: new Date().toISOString(),
+    created_at: "2017-11-06T00:00:00.000Z",
   },
   {
     id: "EXP-2016-001-THEDAO",
@@ -61,7 +58,7 @@ const FALLBACK_INCIDENTS: ExploitIncident[] = [
     loss_amount_usd: "$60,000,000",
     mitigation: "Follow Checks-Effects-Interactions pattern and use nonReentrant mutex guards.",
     verification_status: "verified",
-    created_at: new Date().toISOString(),
+    created_at: "2016-06-17T00:00:00.000Z",
   },
 ];
 
@@ -80,7 +77,7 @@ export default function KnowledgeBasePage() {
         } else {
           setIncidents(FALLBACK_INCIDENTS);
         }
-      } catch (err) {
+      } catch {
         setIncidents(FALLBACK_INCIDENTS);
       } finally {
         setLoading(false);

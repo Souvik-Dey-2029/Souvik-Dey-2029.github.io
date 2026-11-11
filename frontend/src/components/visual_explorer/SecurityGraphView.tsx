@@ -10,6 +10,7 @@ import {
   useEdgesState,
   Node,
   Edge,
+  NodeMouseHandler,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 
@@ -145,8 +146,8 @@ export default function SecurityGraphView({
     setEdges(initialEdges);
   }, [initialEdges, setEdges]);
 
-  const handleNodeClick = useCallback(
-    (_: any, node: Node) => {
+  const handleNodeClick: NodeMouseHandler = useCallback(
+    (_event, node) => {
       const orig = inputNodes.find((n) => n.id === node.id);
       if (orig) onSelectNode(orig);
     },
@@ -167,7 +168,7 @@ export default function SecurityGraphView({
         <Background color="#E9E6DC" gap={20} size={1} />
         <Controls className="!bg-[#FAF8F1] !border-[#22251F] !rounded-md" />
         <MiniMap
-          nodeColor={(n: any) => {
+          nodeColor={(n: Node) => {
             if (n.data?.severity === 'critical') return '#E5483F';
             if (n.data?.severity === 'high') return '#F08A35';
             if (n.data?.type === 'contract') return '#171A17';

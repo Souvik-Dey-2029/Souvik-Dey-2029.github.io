@@ -76,8 +76,8 @@ export default function ProjectUploadModal({ isOpen, onClose, onProjectAnalyzed 
       await triggerVisualAnalysis(project.id);
       onProjectAnalyzed(project.id);
       onClose();
-    } catch (err: any) {
-      setError(err.message || 'Analysis initiation failed');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Analysis initiation failed');
     } finally {
       setLoading(false);
     }

@@ -7,18 +7,16 @@ import { AppShell } from "@/components/layout/AppShell";
 import { SolidityEditor } from "@/components/ui/SolidityEditor";
 import { Badge } from "@/components/ui/Badge";
 import { api } from "@/lib/api";
-import { Finding, Contract, Analysis } from "@/types";
+import { Finding } from "@/types";
 import {
   Play,
   CheckCircle2,
   AlertTriangle,
-  History,
   FileCode2,
   Terminal,
   Bug,
   ChevronRight,
   Loader2,
-  AlertCircle,
   Cpu
 } from "lucide-react";
 
@@ -30,27 +28,35 @@ function WorkspaceContent() {
   const [code, setCode] = useState("");
   const [contractName, setContractName] = useState("Contract.sol");
   const [compilerVersion, setCompilerVersion] = useState("0.8.20");
+  const [projectId, setProjectId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"code" | "flow" | "execution" | "history">("code");
   const [highlightLine, setHighlightLine] = useState<number | undefined>(undefined);
   const [findings, setFindings] = useState<Finding[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [analysisStatus, setAnalysisStatus] = useState<string>("ready");
+  const [loading, setLoading] = useState(Boolean(analysisIdParam || contractIdParam));
+  const [analysisStatus, setAnalysisStatus] = useState<string>(analysisIdParam ? "loading" : "ready");
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // Load contract and analysis data if IDs are provided
   useEffect(() => {
-    let intervalId: any = null;
+    let intervalId: number | null = null;
 
     async function loadWorkspaceData() {
-      if (!analysisIdParam) {
+      if (!analysisIdParam && !contractIdParam) {
         return;
       }
 
       setLoading(true);
+      setFindings([]);
+      setHighlightLine(undefined);
+      setAnalysisStatus("loading");
+      setStatusMessage(null);
+      setErrorMessage(null);
       try {
         // 1. Fetch contract source if contractId provided
         if (contractIdParam) {
           const contract = await api.getContract(contractIdParam);
+          setProjectId(contract.project_id);
           if (contract && contract.source_code) {
             setCode(contract.source_code);
             setContractName(contract.name);
@@ -58,16 +64,22 @@ function WorkspaceContent() {
           }
         }
 
+        if (!analysisIdParam) {
+          setLoading(false);
+          return;
+        }
+
         // 2. Poll analysis status until completed or failed
+        let terminal = false;
         const pollStatus = async () => {
           try {
             const status = await api.getAnalysisStatus(analysisIdParam);
             setAnalysisStatus(status.status);
-            setStatusMessage(status.current_stage || (status as any).summary || null);
+            setStatusMessage(status.current_stage || status.summary || null);
 
             if (status.status === "completed" || status.status === "failed") {
-              clearInterval(intervalId);
-              setLoading(false);
+              terminal = true;
+              if (intervalId !== null) window.clearInterval(intervalId);
 
               // Fetch genuine findings for this analysis
               const fList = await api.getFindings({ analysisId: analysisIdParam });
@@ -75,24 +87,30 @@ function WorkspaceContent() {
               if (fList && fList.length > 0 && fList[0].line_number) {
                 setHighlightLine(fList[0].line_number);
               }
+              setErrorMessage(null);
+              setLoading(false);
             }
-          } catch (err: any) {
-            clearInterval(intervalId);
+          } catch (err: unknown) {
+            if (intervalId !== null) window.clearInterval(intervalId);
             setLoading(false);
+            setErrorMessage(err instanceof Error ? err.message : "Unable to load analysis results.");
           }
         };
 
         await pollStatus();
-        intervalId = setInterval(pollStatus, 1500);
-      } catch (e: any) {
+        if (!terminal) {
+          intervalId = window.setInterval(pollStatus, 1500);
+        }
+      } catch (e: unknown) {
         setLoading(false);
+        setErrorMessage(e instanceof Error ? e.message : "Unable to load workspace data.");
       }
     }
 
     loadWorkspaceData();
 
     return () => {
-      if (intervalId) clearInterval(intervalId);
+      if (intervalId !== null) window.clearInterval(intervalId);
     };
   }, [analysisIdParam, contractIdParam]);
 
@@ -100,10 +118,16 @@ function WorkspaceContent() {
     setLoading(true);
     setAnalysisStatus("running");
     setStatusMessage("Submitting contract to Slither static analyzer...");
+    setFindings([]);
+    setHighlightLine(undefined);
+    setErrorMessage(null);
 
     try {
-      let projects = await api.getProjects();
-      let project = projects && projects.length > 0 ? projects[0] : null;
+      let project: { id: string } | null = projectId ? { id: projectId } : null;
+      if (!project) {
+        const projects = await api.getProjects();
+        project = projects && projects.length > 0 ? projects[0] : null;
+      }
       if (!project) {
         project = await api.createProject("Security Workspace Project");
       }
@@ -113,6 +137,7 @@ function WorkspaceContent() {
       const contract = await api.uploadContract(project.id, file);
 
       const analysis = await api.createAnalysis(project.id, contract.id, "quick");
+      setProjectId(project.id);
 
       // Update URL parameters without full page reload
       window.history.pushState({}, "", `/workspace?analysisId=${analysis.id}&contractId=${contract.id}`);
@@ -122,26 +147,36 @@ function WorkspaceContent() {
         try {
           const st = await api.getAnalysisStatus(analysis.id);
           setAnalysisStatus(st.status);
-          setStatusMessage(st.current_stage || (st as any).summary || null);
+           setStatusMessage(st.current_stage || st.summary || null);
 
           if (st.status === "completed" || st.status === "failed") {
             clearInterval(interval);
-            setLoading(false);
-            const res = await api.getFindings({ analysisId: analysis.id });
-            setFindings(res || []);
-            if (res && res.length > 0 && res[0].line_number) {
-              setHighlightLine(res[0].line_number);
+            try {
+              const res = await api.getFindings({ analysisId: analysis.id });
+              setFindings(res || []);
+              if (res && res.length > 0 && res[0].line_number) {
+                setHighlightLine(res[0].line_number);
+              }
+              setErrorMessage(null);
+            } catch (err: unknown) {
+              setErrorMessage(err instanceof Error ? err.message : "Unable to retrieve analysis findings.");
+            } finally {
+              setLoading(false);
             }
           }
-        } catch {
+        } catch (err: unknown) {
           clearInterval(interval);
           setLoading(false);
+          setAnalysisStatus("failed");
+          setErrorMessage(err instanceof Error ? err.message : "Unable to retrieve analysis status.");
         }
       }, 1500);
-    } catch (err: any) {
+    } catch (err: unknown) {
       setLoading(false);
       setAnalysisStatus("failed");
-      setStatusMessage(err.message || "Failed to trigger analysis.");
+      const message = err instanceof Error ? err.message : "Failed to trigger analysis.";
+      setStatusMessage(message);
+      setErrorMessage(message);
     }
   };
 
@@ -250,11 +285,31 @@ function WorkspaceContent() {
             )}
           </div>
 
-          <div className="space-y-3 flex-1 overflow-y-auto">
+           {errorMessage && (
+             <div className="p-3 bg-er-danger/10 border-2 border-er-danger rounded-er-md text-xs font-mono text-er-danger">
+               {errorMessage}
+             </div>
+           )}
+
+           <div className="space-y-3 flex-1 overflow-y-auto">
             {loading && findings.length === 0 ? (
               <div className="p-8 text-center space-y-2">
                 <Loader2 className="w-6 h-6 animate-spin mx-auto text-er-accent-dark" />
                 <div className="font-mono text-xs text-er-text">Running Slither static analysis...</div>
+              </div>
+            ) : analysisStatus === "failed" ? (
+              <div className="p-6 text-center space-y-2 bg-er-surface rounded-er-md border-2 border-er-danger">
+                <AlertTriangle className="w-8 h-8 text-er-danger mx-auto" />
+                <div className="font-display font-bold text-sm text-er-text">Analysis failed</div>
+                <p className="text-[11px] font-mono text-er-text-secondary">
+                  {statusMessage || errorMessage || "The backend could not complete Slither analysis."}
+                </p>
+              </div>
+            ) : errorMessage ? (
+              <div className="p-6 text-center space-y-2 bg-er-surface rounded-er-md border-2 border-er-danger">
+                <AlertTriangle className="w-8 h-8 text-er-danger mx-auto" />
+                <div className="font-display font-bold text-sm text-er-text">Findings unavailable</div>
+                <p className="text-[11px] font-mono text-er-text-secondary">{errorMessage}</p>
               </div>
             ) : findings.length === 0 ? (
               <div className="p-6 text-center space-y-2 bg-er-surface rounded-er-md border-2 border-er-border">
@@ -289,7 +344,7 @@ function WorkspaceContent() {
                     <ChevronRight className="w-4 h-4 text-er-text-secondary shrink-0" />
                   </div>
                   <div className="flex items-center gap-2 text-[11px] font-mono">
-                    <Badge variant={f.severity as any}>{f.severity}</Badge>
+                    <Badge variant={f.severity === "informational" ? "info" : f.severity}>{f.severity}</Badge>
                     <span className="text-er-text-secondary">
                       {f.line_number ? `Line ${f.line_number}` : "Contract Level"}
                     </span>

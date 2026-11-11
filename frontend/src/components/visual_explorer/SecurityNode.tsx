@@ -3,10 +3,10 @@
 import React from 'react';
 import { Handle, Position } from '@xyflow/react';
 import { Shield, Box, Code, AlertTriangle, Cpu } from 'lucide-react';
+import { GraphNodeData } from '@/types/visual_explorer';
 
-export default function SecurityNode({ data }: { data: any }) {
+export default function SecurityNode({ data }: { data: GraphNodeData & { isSelected?: boolean } }) {
   const isSelected = data.isSelected;
-  const isVulnerable = data.severity && data.severity !== 'informational';
 
   let borderColor = 'border-[#22251F]';
   let badgeBg = 'bg-[#E9E6DC] text-[#171A17]';

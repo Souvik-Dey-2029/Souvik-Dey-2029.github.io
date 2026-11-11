@@ -116,7 +116,9 @@ export default function ContextualInspector({
             <div className="flex justify-between">
               <span className="text-er-text-secondary">Modifiers:</span>
               <span className="font-bold text-er-text">
-                {selectedNode.metadata?.modifiers?.join(', ') || 'none'}
+                {Array.isArray(selectedNode.metadata?.modifiers)
+                  ? selectedNode.metadata.modifiers.join(', ')
+                  : 'none'}
               </span>
             </div>
             {selectedNode.line_start && (

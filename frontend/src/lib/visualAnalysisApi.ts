@@ -45,7 +45,7 @@ async function visualApiRequest<T>(
       ...options,
       headers,
     });
-  } catch (netErr: any) {
+  } catch {
     const isLocal = !API_BASE_URL || API_BASE_URL.includes('localhost') || API_BASE_URL.includes('127.0.0.1');
     const msg = isLocal
       ? `Cannot connect to ExploitReplay backend at ${API_BASE_URL || 'http://localhost:8000'}. Please ensure the backend server is running.`
@@ -105,11 +105,15 @@ export async function createVisualProject(
   });
 }
 
-export async function uploadProjectZip(projectId: string, file: File): Promise<any> {
+export interface VisualUploadResponse { uploaded_files?: number; message?: string; }
+export interface VisualAnalysisStartResponse { status?: string; message?: string; }
+export interface VisualFindingStatusResponse { id: string; review_status?: string; status?: string; }
+
+export async function uploadProjectZip(projectId: string, file: File): Promise<VisualUploadResponse> {
   const formData = new FormData();
   formData.append('file', file);
 
-  return visualApiRequest<any>(`/api/v1/visual-analysis/projects/${projectId}/upload-zip`, {
+  return visualApiRequest<VisualUploadResponse>(`/api/v1/visual-analysis/projects/${projectId}/upload-zip`, {
     method: 'POST',
     body: formData,
   });
@@ -118,15 +122,15 @@ export async function uploadProjectZip(projectId: string, file: File): Promise<a
 export async function submitSourceFiles(
   projectId: string,
   files: { file_name: string; relative_path?: string; source_code: string }[]
-): Promise<any> {
-  return visualApiRequest<any>(`/api/v1/visual-analysis/projects/${projectId}/sources`, {
+): Promise<VisualUploadResponse> {
+  return visualApiRequest<VisualUploadResponse>(`/api/v1/visual-analysis/projects/${projectId}/sources`, {
     method: 'POST',
     body: JSON.stringify({ files }),
   });
 }
 
-export async function triggerVisualAnalysis(projectId: string): Promise<any> {
-  return visualApiRequest<any>(`/api/v1/visual-analysis/projects/${projectId}/analyze`, {
+export async function triggerVisualAnalysis(projectId: string): Promise<VisualAnalysisStartResponse> {
+  return visualApiRequest<VisualAnalysisStartResponse>(`/api/v1/visual-analysis/projects/${projectId}/analyze`, {
     method: 'POST',
   });
 }
@@ -168,8 +172,8 @@ export async function updateFindingStatus(
   findingId: string,
   status: string,
   notes?: string
-): Promise<any> {
-  return visualApiRequest<any>(`/api/v1/visual-analysis/findings/${findingId}/status`, {
+): Promise<VisualFindingStatusResponse> {
+  return visualApiRequest<VisualFindingStatusResponse>(`/api/v1/visual-analysis/findings/${findingId}/status`, {
     method: 'PATCH',
     body: JSON.stringify({ status, notes }),
   });

@@ -39,8 +39,8 @@ export default function LoginPage() {
         // Local developer session fallback when Supabase keys are unset
         login(email, "dev_authenticated_jwt_token");
       }
-    } catch (err: any) {
-      setErrorMessage(err?.message || "Authentication failed. Please verify credentials.");
+    } catch (err: unknown) {
+      setErrorMessage(err instanceof Error ? err.message : "Authentication failed. Please verify credentials.");
       setLoading(false);
     }
   };

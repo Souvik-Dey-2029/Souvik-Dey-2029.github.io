@@ -1,3 +1,4 @@
+import logging
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
@@ -19,6 +20,7 @@ from app.services.ai_investigation import ai_investigation_engine
 from app.services.exploit_corpus import seed_incident_corpus
 
 router = APIRouter(prefix="/investigations", tags=["Investigations"])
+logger = logging.getLogger(__name__)
 
 @router.get("/{finding_id}", response_model=InvestigationResponse)
 async def get_investigation(
@@ -58,15 +60,23 @@ async def get_investigation(
     code_snippet = ""
     if source_code and f.line_number:
         lines = source_code.splitlines()
-        start = max(1, f.line_number - 4)
-        end = min(len(lines), f.line_number + 5)
-        code_snippet = "\n".join(lines[start - 1 : end])
-        affected_code = AffectedCode(
-            file_path=f.file_path,
-            start_line=start,
-            end_line=end,
-            code_snippet=code_snippet
-        )
+        if 1 <= f.line_number <= len(lines):
+            start = max(1, f.line_number - 4)
+            end = min(len(lines), f.line_number + 5)
+            code_snippet = "\n".join(lines[start - 1 : end])
+            affected_code = AffectedCode(
+                file_path=f.file_path,
+                start_line=start,
+                end_line=end,
+                code_snippet=code_snippet
+            )
+        else:
+            logger.warning(
+                "Finding %s source line %s is outside its contract source (%s lines); omitting stale source context",
+                finding_id,
+                f.line_number,
+                len(lines),
+            )
 
     # Check for any prior test executions for this finding
     exec_query = select(TestExecution).where(TestExecution.finding_id == finding_id).order_by(TestExecution.created_at.desc())
