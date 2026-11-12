@@ -88,9 +88,11 @@ ExploitReplay solves these problems by providing:
 
 ### Developer Attribution
 
-**Core Developer — Souvik Dey**
+- **Partha Sarathi Sarkar** — *Main Project Ideationer, Lead Backend Developer, Tester & Refiner*  
+  *Core project ideation, backend architecture & FastAPI service development, end-to-end API pipeline design, Slither & Foundry test harness engineering, regression test suites, authentication flows, and system refinement.*
 
-*Full-Stack Engineering, System Architecture, Frontend & UI/UX Development, Backend Engineering, REST API Development, Solidity Security Analysis, Vulnerability Detection, AST & Graph Engine Development, Attack-Path Intelligence, Database & API Integration, Authentication & Security, Testing, Debugging, and Production Engineering.*
+- **Souvik Dey** — *Core Developer & Lead Software Architect*  
+  *Full-Stack Engineering, System Architecture, Frontend & UI/UX Development, AST & Graph Engine Development, Attack-Path Intelligence, and Production Engineering.*
 
 ---
 
@@ -550,10 +552,10 @@ ExploitReplay/
 ## 14. Contributors & Acknowledgments
 
 ExploitReplay is maintained by the core team with specialized contributions across milestone implementations:
+- **Partha Sarathi Sarkar** (`@atomic.here007`): Main Project Ideationer, Lead Backend Developer, Tester, and Refiner.
 - **Souvik Dey** (`@Souvik-Dey-2029`): Core Developer & Lead Software Architect.
 - **Samrat Chatterjee** (`@samrat9474457`): Initial prototype Slither integration branch (PR #4).
 - **Snehasis Chakraborty** (`@csnehasis2`): Patch verification test helpers (PR #3).
-- **Partha** (`@atomic.here007`): Initial Supabase PostgreSQL schema configuration.
 
 ---
 
@@ -561,4 +563,4 @@ ExploitReplay is maintained by the core team with specialized contributions acro
 
 Distributed under the **MIT License**. See `LICENSE` for more information.
 
-Copyright © 2026 ExploitReplay Team. Designed and developed by **Souvik Dey**.
+Copyright © 2026 ExploitReplay Team. Designed and developed by **Partha Sarathi Sarkar** and **Souvik Dey**.

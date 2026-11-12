@@ -5,7 +5,8 @@ We want to thank all the contributors who help build and maintain ExploitReplay!
 ## Core Maintainers
 
 - **ExploitReplay Team** ([@The-Lazy-Four](https://github.com/The-Lazy-Four))
-- **Souvik Dey** ([@Souvik-Dey-2029](https://github.com/Souvik-Dey-2029))
+- **Partha Sarathi Sarkar** ([@atomic.here007](https://github.com/atomic.here007)) — Main Project Ideationer, Lead Backend Developer, Tester & Refiner
+- **Souvik Dey** ([@Souvik-Dey-2029](https://github.com/Souvik-Dey-2029)) — Core Developer & Lead Software Architect
 
 ---
 
