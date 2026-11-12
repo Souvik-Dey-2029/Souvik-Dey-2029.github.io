@@ -17,6 +17,13 @@ class AuthenticatedUser(BaseModel):
     email: Optional[str] = None
     role: str = "authenticated"
 
+# Public Demo User for unauthenticated evaluator and hackathon access
+DEMO_PUBLIC_USER = AuthenticatedUser(
+    user_id="00000000-0000-0000-0000-000000000001",
+    email="evaluator@exploitreplay.demo",
+    role="demo"
+)
+
 # Default mock user used strictly for local development when external Supabase keys are not set
 MOCK_DEV_USER = AuthenticatedUser(
     user_id="00000000-0000-0000-0000-000000000001",
@@ -45,6 +52,8 @@ async def get_current_user(
     """
     # 1. Check if Authorization header with Bearer token is provided
     if credentials is None:
+        if settings.PUBLIC_DEMO_MODE:
+            return DEMO_PUBLIC_USER
         if not settings.is_production and settings.DEV_AUTH_BYPASS:
             return MOCK_DEV_USER
         raise HTTPException(
@@ -55,9 +64,11 @@ async def get_current_user(
 
     token = credentials.credentials.strip()
 
-    # 2. Allow offline dev token in non-production environments when credentials are unset
-    if not settings.is_production:
-        if token == "dev_authenticated_jwt_token" or settings.DEV_AUTH_BYPASS:
+    # 2. Allow demo token or dev offline token
+    if token in ("demo_public_bearer_token", "dev_authenticated_jwt_token", "anonymous"):
+        if settings.PUBLIC_DEMO_MODE:
+            return DEMO_PUBLIC_USER
+        if not settings.is_production:
             return MOCK_DEV_USER
 
     # 3. Parse unverified JWT header to inspect the signing algorithm

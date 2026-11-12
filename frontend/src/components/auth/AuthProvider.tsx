@@ -18,6 +18,7 @@ interface AuthContextType {
   isAuthenticated: boolean;
   isLoading: boolean;
   userEmail: string | null;
+  isDemoMode: boolean;
   login: (email: string, sessionOrToken?: Session | string, redirectTo?: string) => void;
   logout: () => Promise<void>;
   refreshSession: () => Promise<Session | null>;
@@ -30,6 +31,7 @@ const AuthContext = createContext<AuthContextType>({
   isAuthenticated: false,
   isLoading: true,
   userEmail: null,
+  isDemoMode: true,
   login: () => {},
   logout: async () => {},
   refreshSession: async () => null,
@@ -51,10 +53,13 @@ const PUBLIC_ROUTES = [
 
 // Helper to determine whether a given pathname requires authentication
 function isProtectedRoute(pathname: string): boolean {
+  // If Public Demo Mode is active, bypass route protection so evaluators can freely explore
+  if (process.env.NEXT_PUBLIC_DEMO_MODE !== "false") {
+    return false;
+  }
   if (PUBLIC_ROUTES.includes(pathname)) {
     return false;
   }
-  // All dashboard, analysis, investigation, project, report, and setting routes are protected
   return (
     pathname.startsWith("/dashboard") ||
     pathname.startsWith("/projects") ||
@@ -145,6 +150,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               setUser(activeSession.user);
               setUserEmail(activeSession.user?.email || null);
               setIsAuthenticated(true);
+            } else if (process.env.NEXT_PUBLIC_DEMO_MODE !== "false") {
+              // Public Demo Mode: grant instant evaluator session without credentials
+              const demoUser = {
+                id: "00000000-0000-0000-0000-000000000001",
+                email: "evaluator@exploitreplay.demo",
+                app_metadata: { provider: "demo" },
+                user_metadata: { full_name: "Demo Evaluator", role: "demo" },
+                aud: "authenticated",
+                created_at: new Date().toISOString(),
+              } as User;
+              setSession(null);
+              setUser(demoUser);
+              setUserEmail(demoUser.email || null);
+              setIsAuthenticated(true);
             } else {
               setSession(null);
               setUser(null);
@@ -219,6 +238,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     // Never make routing decisions while initial authentication evaluation is in progress
     if (isLoading) return;
+
+    const isDemoModeEnabled = process.env.NEXT_PUBLIC_DEMO_MODE !== "false";
+    if (isDemoModeEnabled) {
+      // In public demo mode, visiting /login or /register redirects directly to /dashboard
+      if (pathname === "/login" || pathname === "/register") {
+        router.replace("/dashboard");
+      }
+      return;
+    }
 
     const requiresAuth = isProtectedRoute(pathname);
 
@@ -295,6 +323,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isAuthenticated,
         isLoading,
         userEmail,
+        isDemoMode: process.env.NEXT_PUBLIC_DEMO_MODE !== "false",
         login,
         logout,
         refreshSession,

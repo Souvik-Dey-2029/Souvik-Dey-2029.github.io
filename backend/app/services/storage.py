@@ -55,9 +55,9 @@ class StorageService:
                 return storage_path
             except Exception as exc:
                 logger.exception("Supabase Storage upload failed for project %s", project_id)
-                if settings.is_production:
+                if settings.is_production and not settings.PUBLIC_DEMO_MODE:
                     raise StoragePersistenceError("Contract storage is temporarily unavailable.") from exc
-        elif settings.is_production:
+        elif settings.is_production and not settings.PUBLIC_DEMO_MODE:
             logger.error("Supabase Storage is not configured for a production upload")
             raise StoragePersistenceError("Contract storage is not configured.")
 

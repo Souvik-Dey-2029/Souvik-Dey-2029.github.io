@@ -2,7 +2,8 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { ShieldAlert, ArrowRight, Lock, Mail, AlertCircle } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ShieldAlert, ArrowRight, Lock, Mail, AlertCircle, Sparkles } from "lucide-react";
 import SecurityDataField from "@/components/background/SecurityDataField";
 import CustomCursor from "@/components/background/CustomCursor";
 import { LoginDecorations } from "@/components/auth/LoginDecorations";
@@ -10,11 +11,14 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { getSupabase } from "@/lib/supabase";
 
 export default function RegisterPage() {
+  const router = useRouter();
   const { login } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const isDemo = process.env.NEXT_PUBLIC_DEMO_MODE !== "false";
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -69,10 +73,30 @@ export default function RegisterPage() {
           </div>
         </div>
 
+        {/* Demo Mode Quick Access Banner */}
+        {isDemo && (
+          <div className="p-4 bg-er-accent/15 border-2 border-er-border rounded-er-md shadow-er-sm space-y-3">
+            <div className="flex items-center gap-2 text-xs font-mono font-bold text-er-text">
+              <Sparkles className="w-4 h-4 text-er-accent-dark shrink-0" />
+              <span>Public Demo Mode Active</span>
+            </div>
+            <p className="text-xs text-er-text-secondary leading-relaxed">
+              No registration or email confirmation is required to test ExploitReplay.
+            </p>
+            <Link
+              href="/dashboard"
+              className="neo-btn w-full bg-er-accent text-er-text font-bold text-xs py-2.5 flex items-center justify-center gap-2 shadow-er-sm hover:bg-er-accent-dark transition-colors"
+            >
+              <span>Skip Registration & Launch Demo</span>
+              <ArrowRight className="w-4 h-4 stroke-[2.5]" />
+            </Link>
+          </div>
+        )}
+
         <form onSubmit={handleRegister} className="neo-card p-8 space-y-5 bg-er-surface border-2 border-er-border shadow-er-lg">
           <div className="flex items-center justify-between border-b-2 border-er-border pb-3">
             <h2 className="font-display font-bold text-xl text-er-text">
-              Create Auditor Account
+              {isDemo ? "Create Account (Optional)" : "Create Auditor Account"}
             </h2>
             <span className="text-[10px] font-mono font-bold uppercase bg-er-accent text-er-text border border-er-border px-2 py-0.5 rounded-er-sm">
               NEW
@@ -123,7 +147,7 @@ export default function RegisterPage() {
           <button
             type="submit"
             disabled={loading}
-            className="neo-btn w-full bg-er-accent text-er-text font-bold text-xs py-3 flex items-center justify-center gap-2 shadow-er-md hover:bg-er-accent-dark mt-2 group"
+            className="neo-btn w-full bg-er-surface text-er-text font-bold text-xs py-3 flex items-center justify-center gap-2 border-2 border-er-border shadow-er-md hover:bg-er-surface-alt mt-2 group"
           >
             <span>{loading ? "Registering..." : "Create Account & Enter"}</span>
             <ArrowRight className="w-4 h-4 stroke-[2.5]" />

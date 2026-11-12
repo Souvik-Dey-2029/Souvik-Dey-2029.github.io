@@ -2,7 +2,8 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { ShieldAlert, ArrowRight, Lock, Mail, AlertCircle, CheckCircle2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ShieldAlert, ArrowRight, Lock, Mail, AlertCircle, Sparkles } from "lucide-react";
 import SecurityDataField from "@/components/background/SecurityDataField";
 import CustomCursor from "@/components/background/CustomCursor";
 import { LoginDecorations } from "@/components/auth/LoginDecorations";
@@ -10,11 +11,14 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { getSupabase } from "@/lib/supabase";
 
 export default function LoginPage() {
+  const router = useRouter();
   const { login } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const isDemo = process.env.NEXT_PUBLIC_DEMO_MODE !== "false";
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -24,7 +28,6 @@ export default function LoginPage() {
     try {
       const supabase = getSupabase();
       if (supabase) {
-        // Authenticate against real Supabase project if configured
         const { data, error } = await supabase.auth.signInWithPassword({
           email,
           password,
@@ -36,7 +39,6 @@ export default function LoginPage() {
 
         login(email, data.session || undefined);
       } else {
-        // Local developer session fallback when Supabase keys are unset
         login(email, "dev_authenticated_jwt_token");
       }
     } catch (err: unknown) {
@@ -47,12 +49,10 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen bg-er-bg text-er-text flex items-center justify-center p-4 relative selection:bg-er-accent overflow-hidden">
-      {/* 1. Security-Themed Cursor-Scanning Background & Magnetic Custom Cursor */}
       <SecurityDataField />
       <CustomCursor />
       <LoginDecorations />
 
-      {/* 2. Main Terminal Login Card */}
       <div className="w-full max-w-md space-y-6 relative z-10 animate-fade-in-up">
         {/* Brand Header */}
         <div className="text-center space-y-2">
@@ -70,11 +70,31 @@ export default function LoginPage() {
           </div>
         </div>
 
+        {/* Demo Mode Quick Access Banner */}
+        {isDemo && (
+          <div className="p-4 bg-er-accent/15 border-2 border-er-border rounded-er-md shadow-er-sm space-y-3">
+            <div className="flex items-center gap-2 text-xs font-mono font-bold text-er-text">
+              <Sparkles className="w-4 h-4 text-er-accent-dark shrink-0" />
+              <span>Public Demo Mode is Active</span>
+            </div>
+            <p className="text-xs text-er-text-secondary leading-relaxed">
+              No account, password, or email verification is required for evaluators. You can access all features immediately.
+            </p>
+            <Link
+              href="/dashboard"
+              className="neo-btn w-full bg-er-accent text-er-text font-bold text-xs py-2.5 flex items-center justify-center gap-2 shadow-er-sm hover:bg-er-accent-dark transition-colors"
+            >
+              <span>Launch Demo Terminal Directly</span>
+              <ArrowRight className="w-4 h-4 stroke-[2.5]" />
+            </Link>
+          </div>
+        )}
+
         {/* Card Form */}
         <form onSubmit={handleLogin} className="neo-card p-8 space-y-5 bg-er-surface border-2 border-er-border shadow-er-lg">
           <div className="flex items-center justify-between border-b-2 border-er-border pb-3">
             <h2 className="font-display font-bold text-xl text-er-text">
-              Sign In to Terminal
+              {isDemo ? "Auditor Sign In (Optional)" : "Sign In to Terminal"}
             </h2>
             <span className="text-[10px] font-mono font-bold uppercase bg-er-accent text-er-text border border-er-border px-2 py-0.5 rounded-er-sm">
               SECURE
@@ -133,9 +153,9 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="neo-btn w-full bg-er-accent text-er-text font-bold text-xs py-3 flex items-center justify-center gap-2 shadow-er-md hover:bg-er-accent-dark mt-2 group"
+            className="neo-btn w-full bg-er-surface text-er-text font-bold text-xs py-3 flex items-center justify-center gap-2 border-2 border-er-border shadow-er-md hover:bg-er-surface-alt mt-2 group"
           >
-            <span>{loading ? "Authenticating Session..." : "Access Security Terminal"}</span>
+            <span>{loading ? "Authenticating Session..." : "Sign In With Password"}</span>
             <ArrowRight className="w-4 h-4 stroke-[2.5] group-hover:translate-x-1 transition-transform" />
           </button>
 
@@ -147,9 +167,8 @@ export default function LoginPage() {
           </div>
         </form>
 
-        {/* Security Session Note */}
         <div className="text-center text-[11px] font-mono text-er-text-secondary/70">
-          🔒 Persistent session active for 14 days of inactivity.
+          🔒 Public evaluation mode available without authentication.
         </div>
       </div>
     </div>

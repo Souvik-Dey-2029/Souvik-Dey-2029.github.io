@@ -20,7 +20,19 @@ async def list_projects(
     """
     query = select(Project).where(Project.user_id == current_user.user_id).order_by(Project.created_at.desc())
     result = await db.execute(query)
-    projects = result.scalars().all()
+    projects = list(result.scalars().all())
+
+    # In public demo mode, auto-provision an isolated demo project so scan submission is instant
+    if not projects and current_user.role == "demo":
+        demo_project = Project(
+            user_id=current_user.user_id,
+            name="Public Security Audit Workspace",
+            description="Automated Slither & AST Audit Workspace (Public Demo)"
+        )
+        db.add(demo_project)
+        await db.commit()
+        await db.refresh(demo_project)
+        projects = [demo_project]
 
     response_list: List[ProjectResponse] = []
     for proj in projects:

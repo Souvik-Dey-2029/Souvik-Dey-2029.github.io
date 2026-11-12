@@ -30,6 +30,8 @@ async function visualApiRequest<T>(
 
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
+  } else if (process.env.NEXT_PUBLIC_DEMO_MODE !== 'false') {
+    headers['Authorization'] = 'Bearer demo_public_bearer_token';
   }
 
   // Set Content-Type only if body is not FormData
@@ -55,6 +57,15 @@ async function visualApiRequest<T>(
 
   // Handle 401 Unauthorized with token refresh retry
   if (response.status === 401 && !isRetry) {
+    if (process.env.NEXT_PUBLIC_DEMO_MODE !== 'false') {
+      return visualApiRequest<T>(endpoint, {
+        ...options,
+        headers: {
+          ...headers,
+          Authorization: 'Bearer demo_public_bearer_token',
+        },
+      }, true);
+    }
     const supabase = getSupabase();
     if (supabase) {
       try {

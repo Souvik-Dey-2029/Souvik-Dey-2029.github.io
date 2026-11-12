@@ -164,14 +164,24 @@ export function LandingNavbar() {
               />
             </>
           ) : (
-            // Logged-out navigation state
+            // Public Demo navigation state: No login or signup required
             <>
               <Link
-                href="/login"
-                className="text-xs font-bold text-er-text-secondary hover:text-er-text px-3 py-2 rounded-er-md hover:bg-er-surface-alt transition-colors"
+                href="/dashboard"
+                className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-er-sm bg-er-surface-alt border border-er-border text-xs font-mono font-bold text-er-text hover:border-er-accent transition-colors"
+                title="Public evaluation mode - no registration required"
               >
-                Sign In
+                <span className="w-2 h-2 rounded-full bg-er-accent animate-pulse" />
+                <span>Public Demo</span>
               </Link>
+              <MagneticButton>
+                <Link
+                  href="/dashboard"
+                  className="neo-btn bg-er-surface text-er-text text-xs font-bold px-3.5 py-2 border-2 border-er-border shadow-er-sm hover:bg-er-surface-alt"
+                >
+                  <span>Dashboard</span>
+                </Link>
+              </MagneticButton>
               <MagneticButton>
                 <Link
                   href="/analyses/new"

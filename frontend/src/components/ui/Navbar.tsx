@@ -39,6 +39,9 @@ export function Navbar({ onSearchClick }: NavbarProps) {
             <span className="text-[10px] font-mono font-bold uppercase bg-er-surface-alt border border-er-border text-er-text px-1.5 py-0.2 rounded-er-sm">
               BETA
             </span>
+            <span className="hidden sm:inline-flex text-[10px] font-mono font-bold uppercase bg-er-accent/20 border border-er-accent text-er-text px-1.5 py-0.2 rounded-er-sm">
+              PUBLIC DEMO
+            </span>
           </div>
         </Link>
 

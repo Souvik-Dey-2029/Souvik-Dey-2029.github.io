@@ -43,9 +43,11 @@ async function apiRequest<T>(
     ...((options.headers as Record<string, string>) || {}),
   };
 
-  // Attach Supabase JWT Bearer token if available
+  // Attach Supabase JWT Bearer token if available; otherwise use public demo bearer token
   if (token) {
     headers["Authorization"] = `Bearer ${token}`;
+  } else if (process.env.NEXT_PUBLIC_DEMO_MODE !== "false") {
+    headers["Authorization"] = "Bearer demo_public_bearer_token";
   }
 
   // Only set application/json if body is not FormData
@@ -79,6 +81,16 @@ async function apiRequest<T>(
 
   // Handle 401 Unauthorized responses with single retry after refreshing token
   if (response.status === 401 && !isRetry) {
+    if (process.env.NEXT_PUBLIC_DEMO_MODE !== "false") {
+      // In public demo mode, retry with demo bearer token and never redirect to login
+      return apiRequest<T>(endpoint, {
+        ...options,
+        headers: {
+          ...headers,
+          Authorization: "Bearer demo_public_bearer_token",
+        },
+      }, true);
+    }
     const supabase = getSupabase();
     if (supabase) {
       try {

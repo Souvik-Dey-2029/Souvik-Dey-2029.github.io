@@ -15,6 +15,7 @@ def setup_test_jwt_secret(monkeypatch):
     """
     monkeypatch.setattr(settings, "SUPABASE_JWT_SECRET", TEST_JWT_SECRET)
     monkeypatch.setattr(settings, "DEV_AUTH_BYPASS", False)
+    monkeypatch.setattr(settings, "PUBLIC_DEMO_MODE", False)
     monkeypatch.setattr(settings, "ENVIRONMENT", "production")
 
 def create_test_token(user_id: str, email: str = "test@example.com", expires_in: int = 3600, secret: str = TEST_JWT_SECRET, aud: str = "authenticated"):
@@ -157,3 +158,17 @@ async def test_resource_ownership_enforcement():
         del_res_b = await ac.delete(f"/api/v1/projects/{project_id}", headers=headers_b)
         assert del_res_b.status_code == 404
 
+
+
+@pytest.mark.asyncio
+async def test_public_demo_mode_allows_unauthenticated_access(monkeypatch):
+    """
+    Verifies that when PUBLIC_DEMO_MODE is True, unauthenticated visitors
+    get access to the API without an Authorization header or login prompt.
+    """
+    monkeypatch.setattr(settings, "PUBLIC_DEMO_MODE", True)
+    await init_db()
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
+        response = await ac.get("/api/v1/projects")
+    assert response.status_code == 200
+    assert isinstance(response.json(), list)

@@ -25,11 +25,17 @@ export function ProfileMenu({ onOpenPricingModal, activePlanName = "Free" }: Pro
   const menuRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
 
+  const isDemo =
+    user?.user_metadata?.role === "demo" ||
+    userEmail?.includes("demo") ||
+    process.env.NEXT_PUBLIC_DEMO_MODE !== "false";
+
   // Get user display name or fallback to email prefix
-  const displayName =
-    user?.user_metadata?.full_name ||
-    user?.user_metadata?.name ||
-    (userEmail ? userEmail.split("@")[0] : "Security Auditor");
+  const displayName = isDemo
+    ? "Demo Evaluator"
+    : user?.user_metadata?.full_name ||
+      user?.user_metadata?.name ||
+      (userEmail ? userEmail.split("@")[0] : "Security Auditor");
 
   // Get user initials
   const initials = displayName
@@ -172,15 +178,26 @@ export function ProfileMenu({ onOpenPricingModal, activePlanName = "Free" }: Pro
             </Link>
           </div>
 
-          {/* Footer / Sign Out */}
+          {/* Footer: Exit to Home in Demo, Sign Out when logged in */}
           <div className="pt-2 border-t-2 border-er-border">
-            <button
-              onClick={handleSignOut}
-              className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-bold text-er-danger hover:bg-er-danger/10 rounded-er-md transition-colors"
-            >
-              <LogOut className="w-4 h-4 text-er-danger" />
-              <span>Sign Out</span>
-            </button>
+            {isDemo ? (
+              <Link
+                href="/"
+                onClick={() => setIsOpen(false)}
+                className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-bold text-er-text-secondary hover:bg-er-surface-alt rounded-er-md transition-colors"
+              >
+                <LogOut className="w-4 h-4 text-er-text-secondary" />
+                <span>Exit to Landing Page</span>
+              </Link>
+            ) : (
+              <button
+                onClick={handleSignOut}
+                className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-bold text-er-danger hover:bg-er-danger/10 rounded-er-md transition-colors"
+              >
+                <LogOut className="w-4 h-4 text-er-danger" />
+                <span>Sign Out</span>
+              </button>
+            )}
           </div>
         </div>
       )}

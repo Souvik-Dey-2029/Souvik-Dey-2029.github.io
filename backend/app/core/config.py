@@ -39,6 +39,9 @@ class Settings(BaseSettings):
     # Development mode auth bypass - strictly fails closed in production
     DEV_AUTH_BYPASS: bool = False
 
+    # Public Demo Mode: enables unauthenticated access for evaluation, judges, and demos
+    PUBLIC_DEMO_MODE: bool = True
+
     # External Foundry Replay Execution Service URL (optional for production EVM replays)
     FOUNDRY_EXECUTION_SERVICE_URL: Optional[str] = None
     FOUNDRY_EXECUTION_SERVICE_API_KEY: Optional[str] = None
@@ -111,6 +114,7 @@ class Settings(BaseSettings):
             "environment": self.ENVIRONMENT,
             "is_production": self.is_production,
             "dev_auth_bypass": self.DEV_AUTH_BYPASS,
+            "public_demo_mode": self.PUBLIC_DEMO_MODE,
             "database_configured": bool(self.DATABASE_URL and "your-project-ref" not in self.DATABASE_URL),
             "database_driver": "sqlite" if "sqlite" in self.DATABASE_URL else "postgresql",
             "supabase_url_configured": bool(self.SUPABASE_URL),
