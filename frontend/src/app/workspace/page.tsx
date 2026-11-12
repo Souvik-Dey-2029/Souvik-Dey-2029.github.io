@@ -6,6 +6,7 @@ import Link from "next/link";
 import { AppShell } from "@/components/layout/AppShell";
 import { SolidityEditor } from "@/components/ui/SolidityEditor";
 import { Badge } from "@/components/ui/Badge";
+import { AnalysisLoadingOverlay } from "@/components/ui/AnalysisLoadingOverlay";
 import { api } from "@/lib/api";
 import { Finding } from "@/types";
 import {
@@ -35,6 +36,8 @@ function WorkspaceContent() {
   const [loading, setLoading] = useState(Boolean(analysisIdParam || contractIdParam));
   const [analysisStatus, setAnalysisStatus] = useState<string>(analysisIdParam ? "loading" : "ready");
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [analysisProgress, setAnalysisProgress] = useState<number | undefined>(undefined);
+  const [analysisStartedAt, setAnalysisStartedAt] = useState<number | undefined>(undefined);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // Load contract and analysis data if IDs are provided
@@ -71,11 +74,26 @@ function WorkspaceContent() {
 
         // 2. Poll analysis status until completed or failed
         let terminal = false;
+        let pollCount = 0;
+        const maxPolls = 120; // 3 minutes timeout at 1.5s interval
+        setAnalysisStartedAt(Date.now());
+
         const pollStatus = async () => {
+          pollCount += 1;
+          if (pollCount > maxPolls) {
+            terminal = true;
+            if (intervalId !== null) window.clearInterval(intervalId);
+            setLoading(false);
+            setAnalysisStatus("failed");
+            setErrorMessage("Analysis polling timed out after 3 minutes. Please re-trigger the scan.");
+            return;
+          }
+
           try {
             const status = await api.getAnalysisStatus(analysisIdParam);
             setAnalysisStatus(status.status);
-            setStatusMessage(status.current_stage || null);
+            setAnalysisProgress(status.progress);
+            setStatusMessage(status.current_stage || status.summary || null);
 
             if (status.status === "completed" || status.status === "failed") {
               terminal = true;
@@ -143,11 +161,25 @@ function WorkspaceContent() {
       window.history.pushState({}, "", `/workspace?analysisId=${analysis.id}&contractId=${contract.id}`);
 
       // Poll until done
+      setAnalysisStartedAt(Date.now());
+      let pollCount = 0;
+      const maxPolls = 120; // 3 minutes timeout
+
       const interval = setInterval(async () => {
+        pollCount += 1;
+        if (pollCount > maxPolls) {
+          clearInterval(interval);
+          setLoading(false);
+          setAnalysisStatus("failed");
+          setErrorMessage("Analysis polling timed out after 3 minutes. Please re-trigger the scan.");
+          return;
+        }
+
         try {
           const st = await api.getAnalysisStatus(analysis.id);
           setAnalysisStatus(st.status);
-          setStatusMessage(st.current_stage || null);
+          setAnalysisProgress(st.progress);
+          setStatusMessage(st.current_stage || st.summary || null);
 
           if (st.status === "completed" || st.status === "failed") {
             clearInterval(interval);
@@ -293,10 +325,12 @@ function WorkspaceContent() {
 
            <div className="space-y-3 flex-1 overflow-y-auto">
             {loading && findings.length === 0 ? (
-              <div className="p-8 text-center space-y-2">
-                <Loader2 className="w-6 h-6 animate-spin mx-auto text-er-accent-dark" />
-                <div className="font-mono text-xs text-er-text">Running Slither static analysis...</div>
-              </div>
+              <AnalysisLoadingOverlay
+                stage={statusMessage}
+                progress={analysisProgress}
+                status={analysisStatus}
+                startedAt={analysisStartedAt}
+              />
             ) : analysisStatus === "failed" ? (
               <div className="p-6 text-center space-y-2 bg-er-surface rounded-er-md border-2 border-er-danger">
                 <AlertTriangle className="w-8 h-8 text-er-danger mx-auto" />

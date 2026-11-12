@@ -3,6 +3,7 @@ import type {
   Project,
   Contract,
   Analysis,
+  AnalysisStatusResponse,
   Finding,
   InvestigationData,
   ReportSummary,
@@ -178,15 +179,8 @@ export const api = {
     return apiRequest<Analysis[]>(`/api/v1/analyses${query}`);
   },
 
-  getAnalysisStatus: async (analysisId: string) => {
-    return apiRequest<{
-      analysis_id: string;
-      status: string;
-      progress: number;
-      current_stage: string;
-      findings_count: number;
-      error_message?: string | null;
-    }>(`/api/v1/analyses/${analysisId}/status`);
+  getAnalysisStatus: async (analysisId: string): Promise<AnalysisStatusResponse> => {
+    return apiRequest<AnalysisStatusResponse>(`/api/v1/analyses/${analysisId}/status`);
   },
 
   // Findings
