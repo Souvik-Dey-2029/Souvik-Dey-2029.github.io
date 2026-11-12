@@ -12,6 +12,7 @@ PATCH_VERIFIED classifications from substring matching.
 
 import hashlib
 import json
+import logging
 import os
 import re
 import shutil
@@ -20,7 +21,10 @@ import tempfile
 import time
 from datetime import datetime, timezone
 from typing import Dict, Any, List, Optional, Tuple
+import httpx
 from app.core.config import settings
+
+logger = logging.getLogger("exploitreplay.foundry_runner")
 
 def get_utc_now() -> datetime:
     return datetime.now(timezone.utc)
@@ -318,6 +322,19 @@ class FoundryRunner:
                 "error_message": "Empty contract source."
             }
 
+        service_url = (getattr(settings, "FOUNDRY_EXECUTION_SERVICE_URL", None) or "").strip()
+        if service_url:
+            return await self._execute_remote_replay(
+                service_url=service_url,
+                contract_source=contract_source,
+                vulnerability_type=vulnerability_type,
+                contract_name=contract_name,
+                custom_harness=custom_harness,
+                compiler_version=compiler_version,
+                timeout_seconds=timeout_seconds,
+                start_time=start_time,
+            )
+
         if not self.is_foundry_available():
             duration_ms = int((time.time() - start_time) * 1000)
             return {
@@ -340,6 +357,103 @@ class FoundryRunner:
             timeout_seconds=timeout_seconds,
             start_time=start_time
         )
+
+    async def _execute_remote_replay(
+        self,
+        service_url: str,
+        contract_source: str,
+        vulnerability_type: str,
+        contract_name: str,
+        custom_harness: Optional[str],
+        compiler_version: str,
+        timeout_seconds: int,
+        start_time: float,
+    ) -> Dict[str, Any]:
+        """
+        Delegates exploit replay execution to the remote Foundry worker microservice.
+        Never falls back to local execution on remote failure to avoid masking infrastructure issues.
+        """
+        endpoint = f"{service_url.rstrip('/')}/api/v1/execute-replay"
+        headers: Dict[str, str] = {}
+        api_key = getattr(settings, "FOUNDRY_EXECUTION_SERVICE_API_KEY", None)
+        if api_key:
+            headers["Authorization"] = f"Bearer {api_key}"
+
+        payload = {
+            "contract_name": contract_name,
+            "contract_source": contract_source,
+            "vulnerability_type": vulnerability_type,
+            "custom_harness": custom_harness,
+            "compiler_version": compiler_version,
+            "timeout_seconds": timeout_seconds,
+        }
+
+        try:
+            http_timeout = httpx.Timeout(float(timeout_seconds) + 10.0, connect=5.0)
+            async with httpx.AsyncClient(timeout=http_timeout) as client:
+                res = await client.post(endpoint, json=payload, headers=headers)
+
+                duration_ms = int((time.time() - start_time) * 1000)
+
+                if res.status_code == 200:
+                    data = res.json()
+                    if "duration_ms" not in data or not data["duration_ms"]:
+                        data["duration_ms"] = duration_ms
+                    return data
+
+                # Handle HTTP errors explicitly without falling back
+                if res.status_code == 401:
+                    err_msg = "Remote Foundry Worker authentication failed (HTTP 401). Check FOUNDRY_EXECUTION_SERVICE_API_KEY."
+                elif res.status_code == 422:
+                    err_msg = f"Remote Foundry Worker validation error (HTTP 422): {res.text[:300]}"
+                elif res.status_code >= 500:
+                    err_msg = f"Remote Foundry Worker server error (HTTP {res.status_code}): {res.text[:300]}"
+                else:
+                    err_msg = f"Remote Foundry Worker error (HTTP {res.status_code}): {res.text[:300]}"
+
+                logger.error(f"Remote replay failed: {err_msg}")
+                return {
+                    "result_state": "INCONCLUSIVE",
+                    "status": "failed",
+                    "execution_trace": err_msg,
+                    "gas_used": None,
+                    "duration_ms": duration_ms,
+                    "stdout": "",
+                    "stderr": res.text,
+                    "error_message": err_msg,
+                    "failure_kind": "remote_execution_error",
+                }
+
+        except httpx.TimeoutException:
+            duration_ms = int((time.time() - start_time) * 1000)
+            err_msg = f"Remote Foundry Worker request timed out after {timeout_seconds}s."
+            logger.warning(err_msg)
+            return {
+                "result_state": "INCONCLUSIVE",
+                "status": "failed",
+                "execution_trace": err_msg,
+                "gas_used": None,
+                "duration_ms": duration_ms,
+                "stdout": "",
+                "stderr": "TimeoutExpired",
+                "error_message": err_msg,
+                "failure_kind": "remote_execution_error",
+            }
+        except Exception as e:
+            duration_ms = int((time.time() - start_time) * 1000)
+            err_msg = f"Remote Foundry Worker network connection failed: {str(e)}"
+            logger.error(err_msg)
+            return {
+                "result_state": "INCONCLUSIVE",
+                "status": "failed",
+                "execution_trace": err_msg,
+                "gas_used": None,
+                "duration_ms": duration_ms,
+                "stdout": "",
+                "stderr": str(e),
+                "error_message": err_msg,
+                "failure_kind": "remote_execution_error",
+            }
 
     async def _run_native_forge(
         self,
@@ -538,6 +652,20 @@ class FoundryRunner:
                 },
             }
 
+        start_time = time.time()
+        service_url = (getattr(settings, "FOUNDRY_EXECUTION_SERVICE_URL", None) or "").strip()
+        if service_url:
+            clean_name = self._find_primary_contract_name(vulnerable_source, contract_name)
+            return await self._execute_remote_patch_verification(
+                service_url=service_url,
+                vulnerable_source=vulnerable_source,
+                patched_source=patched_source,
+                vulnerability_type=vulnerability_type,
+                contract_name=clean_name,
+                compiler_version=compiler_version,
+                start_time=start_time,
+            )
+
         vuln_name = self._find_primary_contract_name(vulnerable_source, contract_name)
         patched_name = self._find_primary_contract_name(patched_source, contract_name)
         vuln_res = await self.execute_exploit_replay(
@@ -609,6 +737,135 @@ class FoundryRunner:
         if failure_kind:
             result["failure_kind"] = failure_kind
         return result
+
+    async def _execute_remote_patch_verification(
+        self,
+        service_url: str,
+        vulnerable_source: str,
+        patched_source: str,
+        vulnerability_type: str,
+        contract_name: str,
+        compiler_version: str,
+        start_time: float,
+    ) -> Dict[str, Any]:
+        """
+        Delegates patch verification to the remote Foundry worker microservice.
+        Never falls back to local execution on remote failure.
+        """
+        endpoint = f"{service_url.rstrip('/')}/api/v1/execute-patch-verify"
+        headers: Dict[str, str] = {}
+        api_key = getattr(settings, "FOUNDRY_EXECUTION_SERVICE_API_KEY", None)
+        if api_key:
+            headers["Authorization"] = f"Bearer {api_key}"
+
+        payload = {
+            "contract_name": contract_name,
+            "vulnerable_source": vulnerable_source,
+            "patched_source": patched_source,
+            "vulnerability_type": vulnerability_type,
+            "compiler_version": compiler_version,
+            "timeout_seconds": 30,
+        }
+
+        try:
+            http_timeout = httpx.Timeout(45.0, connect=5.0)
+            async with httpx.AsyncClient(timeout=http_timeout) as client:
+                res = await client.post(endpoint, json=payload, headers=headers)
+
+                duration_ms = int((time.time() - start_time) * 1000)
+
+                if res.status_code == 200:
+                    data = res.json()
+                    if "duration_ms" not in data or not data["duration_ms"]:
+                        data["duration_ms"] = duration_ms
+                    return data
+
+                if res.status_code == 401:
+                    err_msg = "Remote Foundry Worker authentication failed (HTTP 401). Check FOUNDRY_EXECUTION_SERVICE_API_KEY."
+                elif res.status_code == 422:
+                    err_msg = f"Remote Foundry Worker validation error (HTTP 422): {res.text[:300]}"
+                elif res.status_code >= 500:
+                    err_msg = f"Remote Foundry Worker server error (HTTP {res.status_code}): {res.text[:300]}"
+                else:
+                    err_msg = f"Remote Foundry Worker error (HTTP {res.status_code}): {res.text[:300]}"
+
+                logger.error(f"Remote patch verification failed: {err_msg}")
+                summary = f"Patch verification inconclusive: {err_msg}"
+                return {
+                    "verdict": "INCONCLUSIVE",
+                    "exploit_blocked": False,
+                    "legitimate_flow_preserved": False,
+                    "summary": summary,
+                    "vulnerable_run": {
+                        "result_state": "INCONCLUSIVE",
+                        "status": "failed",
+                        "error_message": err_msg,
+                        "failure_kind": "remote_execution_error",
+                    },
+                    "patched_run": {
+                        "result_state": "INCONCLUSIVE",
+                        "status": "failed",
+                        "error_message": err_msg,
+                        "failure_kind": "remote_execution_error",
+                    },
+                    "gas_used": None,
+                    "duration_ms": duration_ms,
+                    "error_message": err_msg,
+                    "failure_kind": "remote_execution_error",
+                }
+
+        except httpx.TimeoutException:
+            duration_ms = int((time.time() - start_time) * 1000)
+            err_msg = "Remote Foundry Worker request timed out during patch verification."
+            logger.warning(err_msg)
+            return {
+                "verdict": "INCONCLUSIVE",
+                "exploit_blocked": False,
+                "legitimate_flow_preserved": False,
+                "summary": f"Patch verification inconclusive: {err_msg}",
+                "vulnerable_run": {
+                    "result_state": "INCONCLUSIVE",
+                    "status": "failed",
+                    "error_message": err_msg,
+                    "failure_kind": "remote_execution_error",
+                },
+                "patched_run": {
+                    "result_state": "INCONCLUSIVE",
+                    "status": "failed",
+                    "error_message": err_msg,
+                    "failure_kind": "remote_execution_error",
+                },
+                "gas_used": None,
+                "duration_ms": duration_ms,
+                "error_message": err_msg,
+                "failure_kind": "remote_execution_error",
+            }
+        except Exception as e:
+            duration_ms = int((time.time() - start_time) * 1000)
+            err_msg = f"Remote Foundry Worker connection failed during patch verification: {str(e)}"
+            logger.error(err_msg)
+            return {
+                "verdict": "INCONCLUSIVE",
+                "exploit_blocked": False,
+                "legitimate_flow_preserved": False,
+                "summary": f"Patch verification inconclusive: {err_msg}",
+                "vulnerable_run": {
+                    "result_state": "INCONCLUSIVE",
+                    "status": "failed",
+                    "error_message": err_msg,
+                    "failure_kind": "remote_execution_error",
+                },
+                "patched_run": {
+                    "result_state": "INCONCLUSIVE",
+                    "status": "failed",
+                    "error_message": err_msg,
+                    "failure_kind": "remote_execution_error",
+                },
+                "gas_used": None,
+                "duration_ms": duration_ms,
+                "error_message": err_msg,
+                "failure_kind": "remote_execution_error",
+            }
 
     async def execute_patch_test(
         self,
