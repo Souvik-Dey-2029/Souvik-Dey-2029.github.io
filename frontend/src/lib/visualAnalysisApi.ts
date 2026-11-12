@@ -6,7 +6,18 @@ import {
   AttackPathData,
 } from '@/types/visual_explorer';
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || '';
+function resolveApiBaseUrl(): string {
+  const envUrl = (process.env.NEXT_PUBLIC_API_URL || '').trim().replace(/\/+$/, '');
+  if (typeof window !== 'undefined') {
+    const isRemote = window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1';
+    if (isRemote && (!envUrl || envUrl.includes('localhost') || envUrl.includes('127.0.0.1'))) {
+      return '';
+    }
+  }
+  return envUrl;
+}
+
+const API_BASE_URL = resolveApiBaseUrl();
 
 /**
  * Standard visual analysis API request handler that shares the central

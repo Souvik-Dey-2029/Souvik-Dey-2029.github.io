@@ -23,10 +23,22 @@ import type {
   ReportExecutiveSummaryResponse
 } from "@/types";
 
-// In production on Vercel (same-origin), API_BASE_URL is empty so fetch requests use relative paths (`/api/v1/...`).
-// In local development, defaults to process.env.NEXT_PUBLIC_API_URL or relative.
-const rawApiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "";
-const API_BASE_URL = rawApiBaseUrl.replace(/\/+$/, "");
+// In production on Vercel or browser environment, use same-origin relative paths (`/api/v1/...`)
+// when NEXT_PUBLIC_API_URL is unset, empty, or mistakenly set to localhost while running on a remote host.
+function resolveApiBaseUrl(): string {
+  const envUrl = (process.env.NEXT_PUBLIC_API_URL || "").trim().replace(/\/+$/, "");
+  if (typeof window !== "undefined") {
+    // If the browser is on a remote domain (e.g. vercel.app) but envUrl points to localhost,
+    // ignore the localhost setting and use relative requests to avoid mixed-content / unreachable errors.
+    const isRemote = window.location.hostname !== "localhost" && window.location.hostname !== "127.0.0.1";
+    if (isRemote && (!envUrl || envUrl.includes("localhost") || envUrl.includes("127.0.0.1"))) {
+      return "";
+    }
+  }
+  return envUrl;
+}
+
+const API_BASE_URL = resolveApiBaseUrl();
 
 /**
  * Performs authenticated HTTP requests to the FastAPI backend.
