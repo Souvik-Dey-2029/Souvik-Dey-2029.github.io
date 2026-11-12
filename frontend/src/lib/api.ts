@@ -17,7 +17,10 @@ import type {
   ReplayReport,
   StructuredTraceStep,
   PatchVerificationResult,
-  PaymentEntitlement
+  PaymentEntitlement,
+  VulnerabilityExplanationResponse,
+  FixRecommendationResponse,
+  ReportExecutiveSummaryResponse
 } from "@/types";
 
 // In production on Vercel (same-origin), API_BASE_URL is empty so fetch requests use relative paths (`/api/v1/...`).
@@ -216,9 +219,29 @@ export const api = {
     return apiRequest<InvestigationData>(`/api/v1/investigations/${findingId}`);
   },
 
+  // Gemini AI Features (Optional Security Intelligence Assistant)
+  explainFindingWithAi: async (findingId: string): Promise<VulnerabilityExplanationResponse> => {
+    return apiRequest<VulnerabilityExplanationResponse>(`/api/v1/investigations/${findingId}/ai-explain`, {
+      method: "POST",
+    });
+  },
+
+  recommendFixWithAi: async (findingId: string): Promise<FixRecommendationResponse> => {
+    return apiRequest<FixRecommendationResponse>(`/api/v1/investigations/${findingId}/ai-fix`, {
+      method: "POST",
+    });
+  },
+
   // Reports
-  getReport: async (analysisId: string): Promise<ReportSummary> => {
-    return apiRequest<ReportSummary>(`/api/v1/reports/${analysisId}`);
+  getReport: async (analysisId: string, includeAiSummary = false): Promise<ReportSummary> => {
+    const query = includeAiSummary ? "?include_ai_summary=true" : "";
+    return apiRequest<ReportSummary>(`/api/v1/reports/${analysisId}${query}`);
+  },
+
+  generateReportAiSummary: async (analysisId: string): Promise<ReportExecutiveSummaryResponse> => {
+    return apiRequest<ReportExecutiveSummaryResponse>(`/api/v1/reports/${analysisId}/ai-summary`, {
+      method: "POST",
+    });
   },
 
   // Historical Exploit Incidents Corpus
@@ -422,7 +445,10 @@ export const {
   getFinding,
   updateFindingStatus,
   getInvestigation,
+  explainFindingWithAi,
+  recommendFixWithAi,
   getReport,
+  generateReportAiSummary,
   getIncidents,
   getIncident,
   retrieveIncidents,

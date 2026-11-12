@@ -133,6 +133,37 @@ export interface InvestigationData {
   remediation: RemediationPlan;
 }
 
+export interface VulnerabilityExplanationResponse {
+  summary: string;
+  why_vulnerable: string;
+  exploit_scenario: string;
+  consequences: string;
+  importance: string;
+  referenced_lines: number[];
+  is_ai_generated: boolean;
+  disclaimer: string;
+}
+
+export interface FixRecommendationResponse {
+  root_cause: string;
+  recommended_remediation: string;
+  suggested_code: string;
+  explanation_of_changes: string;
+  side_effects_and_compatibility: string;
+  is_ai_generated: boolean;
+  verification_notice: string;
+}
+
+export interface ReportExecutiveSummaryResponse {
+  audit_overview: string;
+  important_vulnerabilities: string[];
+  major_security_risks: string[];
+  exploit_replay_outcomes: string;
+  recommended_next_steps: string[];
+  is_ai_generated: boolean;
+  disclaimer: string;
+}
+
 export interface ReportSummary {
   analysis_id: string;
   project_name: string;
@@ -148,6 +179,7 @@ export interface ReportSummary {
   low_count: number;
   informational_count: number;
   findings: Finding[];
+  ai_executive_summary?: ReportExecutiveSummaryResponse | null;
 }
 
 export interface ExploitIncident {
