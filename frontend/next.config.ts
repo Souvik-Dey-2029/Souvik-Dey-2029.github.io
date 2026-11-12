@@ -1,14 +1,24 @@
 import type { NextConfig } from "next";
+import path from "path";
+import fs from "fs";
+
+// Load canonical root-level .env into process.env if present
+const rootEnvPath = path.resolve(__dirname, "../.env");
+if (fs.existsSync(rootEnvPath)) {
+  try {
+    const dotenv = require("dotenv");
+    dotenv.config({ path: rootEnvPath, override: false });
+  } catch {
+    // If dotenv is unavailable at config evaluation, Next.js standard loader applies
+  }
+}
 
 const nextConfig: NextConfig = {
-  // This repository has a root lockfile for backend tooling and a frontend lockfile.
-  // Pin Turbopack to the frontend package so it does not infer the parent as its root.
   turbopack: {
     root: __dirname,
   },
-  // Vercel routes same-origin API requests to the FastAPI service through the
-  // root vercel.json. Outside Vercel (both `next dev` and `next start`), proxy
-  // them to the local FastAPI process so the production server can be verified.
+  // Vercel routes same-origin API requests to the FastAPI service through root vercel.json.
+  // Outside Vercel (both `next dev` and `next start`), proxy them to the local FastAPI process.
   async rewrites() {
     const backendUrl = process.env.BACKEND_API_URL || (
       process.env.VERCEL ? undefined : "http://127.0.0.1:8000"

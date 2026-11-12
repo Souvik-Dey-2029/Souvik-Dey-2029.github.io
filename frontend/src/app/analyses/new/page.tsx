@@ -4,7 +4,8 @@ import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AppShell } from "@/components/layout/AppShell";
 import { api } from "@/lib/api";
-import { Upload, Terminal, ArrowRight, AlertCircle } from "lucide-react";
+import { Upload, Terminal, ArrowRight, AlertCircle, Loader2 } from "lucide-react";
+import { AnalysisLoadingOverlay } from "@/components/ui/AnalysisLoadingOverlay";
 
 export default function NewAnalysisPage() {
   const router = useRouter();
@@ -31,6 +32,9 @@ contract VaultRouter {
 }
 `);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submissionStage, setSubmissionStage] = useState("Initializing ExploitReplay...");
+  const [submissionProgress, setSubmissionProgress] = useState(15);
+  const [submissionStartedAt, setSubmissionStartedAt] = useState<number | undefined>(undefined);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -41,6 +45,9 @@ contract VaultRouter {
     }
 
     setIsSubmitting(true);
+    setSubmissionStartedAt(Date.now());
+    setSubmissionStage("Connecting to target & preparing project...");
+    setSubmissionProgress(20);
     setErrorMessage(null);
 
     try {
@@ -53,14 +60,20 @@ contract VaultRouter {
       }
 
       // 2. Upload contract
+      setSubmissionStage("Uploading contract source & extracting AST...");
+      setSubmissionProgress(50);
       const fileBlob = new Blob([sourceCode], { type: "text/plain" });
       const file = new File([fileBlob], contractName.endsWith(".sol") ? contractName : `${contractName}.sol`);
       const contract = await api.uploadContract(project.id, file);
 
       // 3. Initiate analysis
+      setSubmissionStage("Queuing Slither analysis & security inspection...");
+      setSubmissionProgress(85);
       const analysis = await api.createAnalysis(project.id, contract.id, "quick");
 
       // 4. Navigate to workspace with active analysis context
+      setSubmissionProgress(100);
+      setSubmissionStage("Redirecting to active workspace...");
       router.push(`/workspace?analysisId=${analysis.id}&contractId=${contract.id}`);
     } catch (err: unknown) {
       const e = err as Error;
@@ -89,6 +102,15 @@ contract VaultRouter {
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{errorMessage}</span>
           </div>
+        )}
+
+        {isSubmitting && (
+          <AnalysisLoadingOverlay
+            stage={submissionStage}
+            progress={submissionProgress}
+            status="running"
+            startedAt={submissionStartedAt}
+          />
         )}
 
         <form onSubmit={handleSubmit} className="neo-card p-6 space-y-5">

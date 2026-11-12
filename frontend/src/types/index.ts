@@ -49,6 +49,16 @@ export interface Analysis {
   job?: AnalysisJob | null;
 }
 
+export interface AnalysisStatusResponse {
+  analysis_id: string;
+  status: string;
+  progress: number;
+  current_stage: string;
+  findings_count: number;
+  summary?: string | null;
+  error_message?: string | null;
+}
+
 export interface Finding {
   id: string;
   analysis_id: string;

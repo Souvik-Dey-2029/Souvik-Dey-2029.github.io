@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { UploadCloud, FileCode, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
 import { createVisualProject, uploadProjectZip, submitSourceFiles, triggerVisualAnalysis } from '@/lib/visualAnalysisApi';
+import { AnalysisLoadingOverlay } from '@/components/ui/AnalysisLoadingOverlay';
 
 interface UploadModalProps {
   isOpen: boolean;
@@ -21,6 +22,9 @@ export default function ProjectUploadModal({ isOpen, onClose, onProjectAnalyzed 
     },
   ]);
   const [loading, setLoading] = useState(false);
+  const [loadingStage, setLoadingStage] = useState<string>('Initializing analysis environment...');
+  const [loadingProgress, setLoadingProgress] = useState<number>(10);
+  const [analysisStartedAt, setAnalysisStartedAt] = useState<number | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
 
   if (!isOpen) return null;
@@ -53,11 +57,17 @@ export default function ProjectUploadModal({ isOpen, onClose, onProjectAnalyzed 
     }
 
     setLoading(true);
+    setAnalysisStartedAt(Date.now());
+    setLoadingStage('Connecting to target environment & creating project...');
+    setLoadingProgress(20);
+
     try {
       // 1. Create project
       const project = await createVisualProject(trimmedName);
 
       // 2. Upload sources
+      setLoadingStage('Uploading & validating Solidity source code...');
+      setLoadingProgress(50);
       if (tab === 'zip') {
         await uploadProjectZip(project.id, zipFile!);
       } else {
@@ -73,7 +83,11 @@ export default function ProjectUploadModal({ isOpen, onClose, onProjectAnalyzed 
       }
 
       // 3. Trigger Analysis
+      setLoadingStage('Executing AST parser, Slither detectors & synthesizing attack graph...');
+      setLoadingProgress(80);
       await triggerVisualAnalysis(project.id);
+      setLoadingProgress(100);
+      setLoadingStage('Finalizing security analysis results...');
       onProjectAnalyzed(project.id);
       onClose();
     } catch (err: unknown) {
@@ -191,6 +205,15 @@ export default function ProjectUploadModal({ isOpen, onClose, onProjectAnalyzed 
                 </div>
               ))}
             </div>
+          )}
+
+          {loading && (
+            <AnalysisLoadingOverlay
+              stage={loadingStage}
+              progress={loadingProgress}
+              status="running"
+              startedAt={analysisStartedAt}
+            />
           )}
 
           {error && (

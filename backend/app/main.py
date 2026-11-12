@@ -1,3 +1,4 @@
+import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -6,11 +7,25 @@ from app.core.database import init_db, AsyncSessionLocal
 from app.api.v1.router import api_router
 from app.services.exploit_corpus import seed_incident_corpus
 
+logger = logging.getLogger("exploitreplay.main")
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """
     Lifespan context manager that handles startup and shutdown operations.
     """
+    # Log sanitized startup diagnostics (no secret values)
+    diag = settings.get_diagnostics()
+    logger.info(
+        "ExploitReplay starting [env=%s, db=%s, supabase=%s, paypal=%s, gemini=%s (%s)]",
+        diag["environment"],
+        diag["database_driver"],
+        diag["supabase_url_configured"],
+        diag["paypal_configured"],
+        diag["gemini_configured"],
+        diag["gemini_model"],
+    )
+
     # Initialize database tables on application start
     await init_db()
     # Seed historical exploit corpus
