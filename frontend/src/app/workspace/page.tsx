@@ -75,7 +75,7 @@ function WorkspaceContent() {
           try {
             const status = await api.getAnalysisStatus(analysisIdParam);
             setAnalysisStatus(status.status);
-            setStatusMessage(status.current_stage || status.summary || null);
+            setStatusMessage(status.current_stage || null);
 
             if (status.status === "completed" || status.status === "failed") {
               terminal = true;
@@ -147,7 +147,7 @@ function WorkspaceContent() {
         try {
           const st = await api.getAnalysisStatus(analysis.id);
           setAnalysisStatus(st.status);
-           setStatusMessage(st.current_stage || st.summary || null);
+          setStatusMessage(st.current_stage || null);
 
           if (st.status === "completed" || st.status === "failed") {
             clearInterval(interval);

@@ -98,10 +98,27 @@ class SolidityCompilerService:
             if os.path.exists(candidate_exe):
                 return True, candidate_exe, None
 
-        # 2. Check venv Scripts solc.exe
+        # 2. Check solcx installed versions for exact match
+        try:
+            import solcx
+            solcx_installed = [str(v) for v in solcx.get_installed_solc_versions()]
+            if clean_version in solcx_installed:
+                solc_exe = str(solcx.install.get_executable(clean_version))
+                if os.path.exists(solc_exe):
+                    return True, solc_exe, None
+        except Exception:
+            pass
+
+        # 3. Check venv Scripts solc.exe if it matches required version
         venv_solc = os.path.join(backend_dir, "venv", "Scripts", "solc.exe")
         if os.path.exists(venv_solc):
-            return True, venv_solc, None
+            try:
+                import subprocess
+                res = subprocess.run([venv_solc, "--version"], capture_output=True, text=True, timeout=5)
+                if clean_version in res.stdout:
+                    return True, venv_solc, None
+            except Exception:
+                pass
 
         # 3. Check if system solc matches the version
         system_solc = shutil.which("solc")
@@ -135,3 +152,4 @@ class SolidityCompilerService:
         return False, None, f"Compiler resolution failed: solc {clean_version} is not installed."
 
 solidity_compiler = SolidityCompilerService()
+compiler_service = solidity_compiler

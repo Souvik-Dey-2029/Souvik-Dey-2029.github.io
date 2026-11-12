@@ -227,10 +227,18 @@ class FoundryRunner:
             return local_solc
         # 2. Compiler service resolution
         try:
-            from app.services.solidity_compiler import compiler_service
-            success, path, _ = compiler_service.ensure_compiler(compiler_version)
+            from app.services.solidity_compiler import solidity_compiler
+            success, path, _ = solidity_compiler.ensure_compiler(compiler_version)
             if success and path and os.path.exists(path):
                 return path
+        except Exception:
+            pass
+        # 3. Check solcx directly
+        try:
+            import solcx
+            solc_exe = str(solcx.install.get_executable(clean_ver))
+            if os.path.exists(solc_exe):
+                return solc_exe
         except Exception:
             pass
         # 3. System PATH

@@ -101,12 +101,17 @@ contract ReentrancyExploitTest {
     // Criterion 2: Attack fails against corrected contract
     function test_reentrancy_fails_on_corrected_vault() public {
         vm.deal(address(correctedAttacker), 1 ether);
-        try correctedAttacker.executeAttack{value: 1 ether}() {
-            // If it completed without revert, ensure attacker could not drain excess ETH
-            require(address(correctedAttacker).balance <= 1 ether, "Attack unexpectedly succeeded");
-        } catch {
-            // Revert on reentrant call is expected behavior
-        }
+        correctedAttacker.executeAttack{value: 1 ether}();
+        require(correctedAttacker.reentrancyAttempted(), "Reentrant callback did not execute");
+        require(!correctedAttacker.reentrancySucceeded(), "Nested withdrawal unexpectedly succeeded");
+        require(
+            correctedAttacker.finalAttackerBalance() <= correctedAttacker.initialAttackerBalance() + 1 ether,
+            "Attack unexpectedly extracted excess funds"
+        );
+        require(
+            correctedAttacker.finalVaultBalance() == correctedAttacker.initialVaultBalance(),
+            "Vault lost more funds than deposited"
+        );
     }
 
     // Criterion 3: Legitimate withdrawal functionality continues to work

@@ -94,7 +94,7 @@ async def test_investigation_omits_source_context_for_out_of_range_finding_line(
 
         async with AsyncSessionLocal() as session:
             finding = Finding(
-                analysis_id=analysis_id,
+                user_id='00000000-0000-0000-0000-000000000001', analysis_id=analysis_id,
                 contract_id=contract["id"],
                 title="Stale source mapping",
                 vulnerability_type="Reentrancy",

@@ -17,7 +17,7 @@ class GUID(TypeDecorator):
 
     def load_dialect_impl(self, dialect):
         if dialect.name == "postgresql":
-            return dialect.type_descriptor(PG_GUID())
+            return dialect.type_descriptor(PG_UUID(as_uuid=False))
         else:
             return dialect.type_descriptor(CHAR(36))
 
