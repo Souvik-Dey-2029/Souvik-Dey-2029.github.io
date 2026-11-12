@@ -56,12 +56,11 @@ ENV PYTHONUNBUFFERED=1 \
     WORKER_PORT=8001 \
     PATH="/home/worker/.local/bin:/usr/local/bin:$PATH"
 
-# Healthcheck monitoring the health endpoint
+# Healthcheck monitoring the health endpoint respecting dynamic PORT
 HEALTHCHECK --interval=15s --timeout=3s --start-period=5s --retries=3 \
-    CMD curl -f http://localhost:8001/health || exit 1
+    CMD curl -f http://localhost:${PORT:-8001}/health || exit 1
 
 EXPOSE 8001
 
-# Run Uvicorn server
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8001", "--workers", "2"]
-
+# Run single-worker Uvicorn expanding dynamic Railway $PORT (defaults to 8001 if unset)
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8001} --workers 1"]

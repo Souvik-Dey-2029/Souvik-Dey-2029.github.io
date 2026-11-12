@@ -55,6 +55,8 @@ class Settings(BaseSettings):
     # Google Gemini model & API key (supports native Google Gemini or OpenRouter-routed Gemini)
     GEMINI_API_KEY: Optional[str] = None
     GEMINI_MODEL: str = "google/gemini-2.5-flash"
+    GEMINI_BASE_URL: Optional[str] = None
+    GEMINI_TIMEOUT_SECONDS: float = 30.0
 
     # Optional public frontend URL for CLI and CORS links
     FRONTEND_URL: Optional[str] = None

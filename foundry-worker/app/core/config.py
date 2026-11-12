@@ -1,7 +1,16 @@
 import os
 import shutil
 from typing import Optional
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+INSECURE_DEV_KEYS = {
+    "exploitreplay-dev-worker-key",
+    "dev-secret",
+    "secret",
+    "change-me",
+    "changeme",
+}
 
 class WorkerSettings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
@@ -9,9 +18,10 @@ class WorkerSettings(BaseSettings):
     WORKER_ENV: str = "production"
     WORKER_HOST: str = "0.0.0.0"
     WORKER_PORT: int = 8001
+    PORT: Optional[int] = None
     
-    # Authentication
-    FOUNDRY_WORKER_API_KEY: str = "exploitreplay-dev-worker-key"
+    # Authentication - default empty so production requires explicit configuration
+    FOUNDRY_WORKER_API_KEY: str = ""
     
     # Limits & Sandboxing
     MAX_EXECUTION_TIMEOUT_SECONDS: int = 60
@@ -23,6 +33,28 @@ class WorkerSettings(BaseSettings):
     FORGE_BIN_PATH: Optional[str] = None
     ANVIL_BIN_PATH: Optional[str] = None
     SOLC_BIN_PATH: Optional[str] = None
+
+    @model_validator(mode="after")
+    def validate_settings(self) -> "WorkerSettings":
+        # If Railway or the environment provided PORT, synchronize WORKER_PORT
+        if self.PORT is not None:
+            self.WORKER_PORT = self.PORT
+
+        # In production, enforce non-empty, non-default secure API key
+        is_prod = (self.WORKER_ENV or "").lower() == "production"
+        key = (self.FOUNDRY_WORKER_API_KEY or "").strip()
+        if is_prod:
+            if not key or key in INSECURE_DEV_KEYS or len(key) < 16:
+                raise ValueError(
+                    "FATAL: In production, FOUNDRY_WORKER_API_KEY must be explicitly configured "
+                    "with a secure key (at least 16 characters) and cannot use development default values."
+                )
+        else:
+            # In development/testing, default to the dev key if empty
+            if not key:
+                self.FOUNDRY_WORKER_API_KEY = "exploitreplay-dev-worker-key"
+
+        return self
 
 settings = WorkerSettings()
 

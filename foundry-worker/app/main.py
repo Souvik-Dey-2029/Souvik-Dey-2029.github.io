@@ -1,3 +1,4 @@
+import os
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
@@ -13,13 +14,21 @@ def create_app() -> FastAPI:
         redoc_url=None,
     )
 
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=["*"],
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
+    # In production, restrict CORS: backend communicates server-to-server with Bearer token
+    # Allow configured origins or reject wildcard with credentials
+    allowed_origins = os.getenv("ALLOWED_ORIGINS", "").split(",")
+    allowed_origins = [o.strip() for o in allowed_origins if o.strip()]
+    if not allowed_origins:
+        allowed_origins = ["*"] if settings.WORKER_ENV != "production" else []
+
+    if allowed_origins:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=allowed_origins,
+            allow_credentials=True if allowed_origins != ["*"] else False,
+            allow_methods=["GET", "POST", "OPTIONS"],
+            allow_headers=["Authorization", "Content-Type", "X-API-Key"],
+        )
 
     @app.exception_handler(Exception)
     async def global_exception_handler(request: Request, exc: Exception):
@@ -39,5 +48,6 @@ app = create_app()
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run("app.main:app", host=settings.WORKER_HOST, port=settings.WORKER_PORT, reload=False)
-
+    # Support Railway $PORT or WORKER_PORT with single worker
+    bind_port = int(os.getenv("PORT", str(settings.WORKER_PORT)))
+    uvicorn.run("app.main:app", host=settings.WORKER_HOST, port=bind_port, workers=1, reload=False)
