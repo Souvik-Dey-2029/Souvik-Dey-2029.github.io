@@ -18,6 +18,19 @@ from app.schemas.finding import (
 from app.services.retrieval_engine import historical_correlation_engine
 from app.services.ai_investigation import ai_investigation_engine
 from app.services.exploit_corpus import seed_incident_corpus
+from app.schemas.ai import (
+    VulnerabilityContext,
+    VulnerabilityExplanationResponse,
+    FixRecommendationResponse,
+)
+from app.services.gemini_service import (
+    gemini_service,
+    GeminiConfigError,
+    GeminiQuotaError,
+    GeminiTimeoutError,
+    GeminiServiceError,
+    GeminiInvalidResponseError,
+)
 
 router = APIRouter(prefix="/investigations", tags=["Investigations"])
 logger = logging.getLogger(__name__)
@@ -185,3 +198,110 @@ async def get_investigation(
         test_execution=test_info,
         remediation=remediation
     )
+
+
+async def _get_finding_context(
+    finding_id: str,
+    user_id: str,
+    db: AsyncSession
+) -> VulnerabilityContext:
+    """
+    Retrieves finding entity and associated source code window for Gemini analysis.
+    """
+    query = (
+        select(Finding, Contract.source_code)
+        .join(Analysis, Analysis.id == Finding.analysis_id)
+        .join(Project, Project.id == Analysis.project_id)
+        .join(Contract, Contract.id == Analysis.contract_id)
+        .where(
+            Finding.id == finding_id,
+            Project.user_id == user_id
+        )
+    )
+    result = await db.execute(query)
+    row = result.first()
+    if not row:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Finding not found or access denied."
+        )
+
+    f, source_code = row[0], row[1]
+    code_snippet = None
+    start_line = None
+    end_line = None
+
+    if source_code and f.line_number:
+        lines = source_code.splitlines()
+        if 1 <= f.line_number <= len(lines):
+            start_line = max(1, f.line_number - 8)
+            end_line = min(len(lines), f.line_number + 8)
+            numbered_lines = [
+                f"{i}: {line}" for i, line in enumerate(lines[start_line - 1 : end_line], start=start_line)
+            ]
+            code_snippet = "\n".join(numbered_lines)
+
+    return VulnerabilityContext(
+        vulnerability_title=f.title,
+        vulnerability_type=f.vulnerability_type,
+        severity=f.severity,
+        file_path=f.file_path,
+        line_number=f.line_number,
+        line_start=start_line,
+        line_end=end_line,
+        code_snippet=code_snippet,
+        description=f.description,
+        detector_id=f.detector_id,
+        affected_contract=f.affected_contract,
+        affected_function=f.affected_function
+    )
+
+
+@router.post("/{finding_id}/ai-explain", response_model=VulnerabilityExplanationResponse)
+async def explain_finding_with_ai(
+    finding_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: AuthenticatedUser = Depends(get_current_user)
+):
+    """
+    Optional Gemini AI action: Generates a plain-language explanation of why the code is vulnerable,
+    how an attacker could exploit it, potential consequences, and why the finding matters.
+    Grounded strictly in the supplied Slither findings and source code lines.
+    """
+    vuln_context = await _get_finding_context(finding_id, current_user.user_id, db)
+    try:
+        explanation = await gemini_service.explain_vulnerability(vuln_context)
+        return explanation
+    except GeminiConfigError as ce:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(ce))
+    except GeminiQuotaError as qe:
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(qe))
+    except GeminiTimeoutError as te:
+        raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=str(te))
+    except (GeminiInvalidResponseError, GeminiServiceError) as se:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(se))
+
+
+@router.post("/{finding_id}/ai-fix", response_model=FixRecommendationResponse)
+async def recommend_fix_with_ai(
+    finding_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: AuthenticatedUser = Depends(get_current_user)
+):
+    """
+    Optional Gemini AI action: Generates recommended remediation guidance and suggested Solidity code.
+    Preserves original functionality and clearly indicates that empirical sandbox tests are required.
+    """
+    vuln_context = await _get_finding_context(finding_id, current_user.user_id, db)
+    try:
+        fix_recommendation = await gemini_service.recommend_fix(vuln_context)
+        return fix_recommendation
+    except GeminiConfigError as ce:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(ce))
+    except GeminiQuotaError as qe:
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(qe))
+    except GeminiTimeoutError as te:
+        raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=str(te))
+    except (GeminiInvalidResponseError, GeminiServiceError) as se:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(se))
+

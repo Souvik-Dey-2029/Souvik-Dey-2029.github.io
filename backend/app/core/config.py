@@ -41,6 +41,12 @@ class Settings(BaseSettings):
     PAYPAL_CURRENCY: str = "USD"
     PAYMENT_DEMO_MODE: bool = False      # Explicit separated Payment Demonstration Mode
 
+    # Google Gemini API configuration (Optional AI Assistant)
+    GEMINI_API_KEY: Optional[str] = None
+    GEMINI_MODEL: str = "google/gemini-2.5-flash"
+    GEMINI_BASE_URL: Optional[str] = None
+    GEMINI_TIMEOUT_SECONDS: float = 25.0
+
     @property
     def active_paypal_environment(self) -> str:
         """Returns normalized PayPal environment: sandbox or live."""

@@ -5,22 +5,24 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { AppShell } from "@/components/layout/AppShell";
 import { Badge } from "@/components/ui/Badge";
-import { getInvestigation, createReplay } from "@/lib/api";
-import { InvestigationData } from "@/types";
+import { getInvestigation, createReplay, explainFindingWithAi, recommendFixWithAi } from "@/lib/api";
+import { InvestigationData, VulnerabilityExplanationResponse, FixRecommendationResponse } from "@/types";
 import {
   ShieldAlert,
-  Play,
   CheckCircle2,
   XCircle,
   HelpCircle,
-  History,
-  Terminal,
-  FileCode2,
   ExternalLink,
-  AlertTriangle,
   ArrowLeft,
   Cpu,
-  Loader2
+  Loader2,
+  Sparkles,
+  Wrench,
+  Copy,
+  Check,
+  AlertTriangle,
+  FileCode,
+  Info
 } from "lucide-react";
 
 export default function InvestigationDetailPage() {
@@ -30,8 +32,19 @@ export default function InvestigationDetailPage() {
   const [data, setData] = useState<InvestigationData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"incidents" | "code" | "patch">("incidents");
+  const [activeTab, setActiveTab] = useState<"incidents" | "code" | "patch" | "ai_explain">("incidents");
   const [launchingReplay, setLaunchingReplay] = useState(false);
+
+  // Gemini Feature 1: Vulnerability Explanation state
+  const [aiExplanation, setAiExplanation] = useState<VulnerabilityExplanationResponse | null>(null);
+  const [loadingExplain, setLoadingExplain] = useState(false);
+  const [explainError, setExplainError] = useState<string | null>(null);
+
+  // Gemini Feature 2: Fix Recommendation state
+  const [aiFix, setAiFix] = useState<FixRecommendationResponse | null>(null);
+  const [loadingFix, setLoadingFix] = useState(false);
+  const [fixError, setFixError] = useState<string | null>(null);
+  const [copiedCode, setCopiedCode] = useState(false);
 
   const handleLaunchReplay = async () => {
     if (!findingId) return;
@@ -43,8 +56,9 @@ export default function InvestigationDetailPage() {
       if (res && res.id) {
         router.push(`/replays/${res.id}`);
       }
-    } catch (err: any) {
-      alert("Failed to initiate EVM replay: " + (err.message || String(err)));
+    } catch (err: unknown) {
+      const e = err as Error;
+      alert("Failed to initiate EVM replay: " + (e.message || String(err)));
     } finally {
       setLaunchingReplay(false);
     }
@@ -57,8 +71,9 @@ export default function InvestigationDetailPage() {
       setError(null);
       const res = await getInvestigation(findingId);
       setData(res);
-    } catch (err: any) {
-      setError(err.message || "Failed to load investigation data");
+    } catch (err: unknown) {
+      const e = err as Error;
+      setError(e.message || "Failed to load investigation data");
     } finally {
       setLoading(false);
     }
@@ -67,6 +82,50 @@ export default function InvestigationDetailPage() {
   useEffect(() => {
     loadData();
   }, [findingId]);
+
+  // Handler for Feature 1: Explain with AI
+  const handleExplainWithAi = async () => {
+    if (!findingId) return;
+    try {
+      setLoadingExplain(true);
+      setExplainError(null);
+      const result = await explainFindingWithAi(findingId);
+      setAiExplanation(result);
+      setActiveTab("ai_explain");
+    } catch (err: unknown) {
+      const e = err as Error;
+      setExplainError(e.message || "Failed to generate AI explanation. Please check your Gemini API key.");
+    } finally {
+      setLoadingExplain(false);
+    }
+  };
+
+  // Handler for Feature 2: Suggest Fix with AI
+  const handleSuggestFixWithAi = async () => {
+    if (!findingId) return;
+    try {
+      setLoadingFix(true);
+      setFixError(null);
+      const result = await recommendFixWithAi(findingId);
+      setAiFix(result);
+      setActiveTab("patch");
+    } catch (err: unknown) {
+      const e = err as Error;
+      setFixError(e.message || "Failed to generate AI fix recommendation. Please check your Gemini API key.");
+    } finally {
+      setLoadingFix(false);
+    }
+  };
+
+  const handleCopyCode = async (code: string) => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopiedCode(true);
+      setTimeout(() => setCopiedCode(false), 2000);
+    } catch {
+      // Fallback
+    }
+  };
 
   return (
     <AppShell>
@@ -100,10 +159,39 @@ export default function InvestigationDetailPage() {
             </h1>
           </div>
 
-          <div className="flex items-center gap-2">
+          {/* Action Buttons: Explain with AI, Suggest Fix with AI, Replay */}
+          <div className="flex items-center flex-wrap gap-2">
+            <button
+              onClick={handleExplainWithAi}
+              disabled={loadingExplain || loading}
+              className="neo-btn bg-er-surface border-2 border-er-border text-er-text font-bold text-xs px-3.5 py-2 flex items-center gap-1.5 shadow-er-sm disabled:opacity-50 hover:bg-er-surface-alt transition-colors"
+              title="Explain this Slither vulnerability using Gemini"
+            >
+              {loadingExplain ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-purple-600" />
+              ) : (
+                <Sparkles className="w-3.5 h-3.5 text-purple-600" />
+              )}
+              <span>{loadingExplain ? "Explaining..." : "Explain with AI"}</span>
+            </button>
+
+            <button
+              onClick={handleSuggestFixWithAi}
+              disabled={loadingFix || loading}
+              className="neo-btn bg-er-surface border-2 border-er-border text-er-text font-bold text-xs px-3.5 py-2 flex items-center gap-1.5 shadow-er-sm disabled:opacity-50 hover:bg-er-surface-alt transition-colors"
+              title="Suggest a safe code fix using Gemini"
+            >
+              {loadingFix ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600" />
+              ) : (
+                <Wrench className="w-3.5 h-3.5 text-emerald-600" />
+              )}
+              <span>{loadingFix ? "Synthesizing Fix..." : "Suggest Fix with AI"}</span>
+            </button>
+
             <button
               onClick={handleLaunchReplay}
-              disabled={launchingReplay}
+              disabled={launchingReplay || loading}
               className="neo-btn bg-er-accent text-er-text font-bold text-xs px-4 py-2 flex items-center gap-2 shadow-er-sm disabled:opacity-50 hover:bg-er-accent-dark transition-colors"
             >
               {launchingReplay ? (
@@ -117,10 +205,10 @@ export default function InvestigationDetailPage() {
         </div>
 
         {/* Tab Selection */}
-        <div className="flex items-center gap-2 border-b-2 border-er-border pb-2">
+        <div className="flex items-center gap-2 border-b-2 border-er-border pb-2 overflow-x-auto">
           <button
             onClick={() => setActiveTab("incidents")}
-            className={`px-3 py-1.5 rounded-er-sm text-xs font-mono font-bold uppercase border-2 transition-all ${
+            className={`px-3 py-1.5 rounded-er-sm text-xs font-mono font-bold uppercase border-2 transition-all shrink-0 ${
               activeTab === "incidents"
                 ? "bg-er-accent text-er-text border-er-border shadow-er-sm"
                 : "bg-er-surface text-er-text-secondary border-transparent hover:border-er-border/40"
@@ -130,7 +218,7 @@ export default function InvestigationDetailPage() {
           </button>
           <button
             onClick={() => setActiveTab("code")}
-            className={`px-3 py-1.5 rounded-er-sm text-xs font-mono font-bold uppercase border-2 transition-all ${
+            className={`px-3 py-1.5 rounded-er-sm text-xs font-mono font-bold uppercase border-2 transition-all shrink-0 ${
               activeTab === "code"
                 ? "bg-er-accent text-er-text border-er-border shadow-er-sm"
                 : "bg-er-surface text-er-text-secondary border-transparent hover:border-er-border/40"
@@ -140,13 +228,24 @@ export default function InvestigationDetailPage() {
           </button>
           <button
             onClick={() => setActiveTab("patch")}
-            className={`px-3 py-1.5 rounded-er-sm text-xs font-mono font-bold uppercase border-2 transition-all ${
+            className={`px-3 py-1.5 rounded-er-sm text-xs font-mono font-bold uppercase border-2 transition-all shrink-0 ${
               activeTab === "patch"
                 ? "bg-er-accent text-er-text border-er-border shadow-er-sm"
                 : "bg-er-surface text-er-text-secondary border-transparent hover:border-er-border/40"
             }`}
           >
             Remediation Guidance
+          </button>
+          <button
+            onClick={() => setActiveTab("ai_explain")}
+            className={`px-3 py-1.5 rounded-er-sm text-xs font-mono font-bold uppercase border-2 transition-all shrink-0 flex items-center gap-1.5 ${
+              activeTab === "ai_explain"
+                ? "bg-purple-100 text-purple-900 border-purple-400 shadow-er-sm"
+                : "bg-er-surface text-er-text-secondary border-transparent hover:border-er-border/40"
+            }`}
+          >
+            <Sparkles className="w-3.5 h-3.5 text-purple-600" />
+            <span>AI Explanation {aiExplanation && "✓"}</span>
           </button>
         </div>
 
@@ -198,55 +297,41 @@ export default function InvestigationDetailPage() {
                   {/* Incident Header */}
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b-2 border-er-border">
                     <div className="flex items-center gap-2">
-                      <History className="w-5 h-5 text-er-accent-dark" />
-                      <span className="font-display font-bold text-lg text-er-text">
+                      <ShieldAlert className="w-5 h-5 text-er-danger shrink-0" />
+                      <span className="font-display font-bold text-sm sm:text-base text-er-text">
                         {item.incident_name}
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
                       <span
-                        className={`text-xs font-mono font-bold uppercase px-2.5 py-0.5 rounded-er-sm border-2 ${
+                        className={`text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded-er-sm border ${
                           item.match_strength === "STRONG"
-                            ? "bg-er-danger text-white border-er-border"
-                            : item.match_strength === "WEAK"
-                            ? "bg-er-warning text-er-text border-er-border"
-                            : "bg-er-surface text-er-text-secondary border-er-border"
+                            ? "bg-rose-500/10 text-rose-600 border-rose-500/30"
+                            : "bg-amber-500/10 text-amber-600 border-amber-500/30"
                         }`}
                       >
-                        {item.match_strength || "CORRELATED"} MATCH
+                        {item.match_strength} MATCH ({Math.round(item.similarity_score * 100)}%)
                       </span>
-                      <span className="text-xs font-mono text-er-text-secondary">
-                        Relevance: {item.similarity_score}
+                      <span className="text-[10px] font-mono text-er-text-secondary border border-er-border px-1.5 py-0.5 rounded-er-sm">
+                        {item.vulnerability_category}
                       </span>
                     </div>
                   </div>
 
-                  {/* Why it matches */}
-                  {item.why_it_matches && (
-                    <div className="p-3 bg-er-surface-alt border border-er-border rounded-er-sm space-y-1">
-                      <div className="text-xs font-mono font-bold text-er-text uppercase">
-                        Correlation Rationale:
-                      </div>
-                      <p className="text-xs text-er-text-secondary font-medium leading-relaxed">
-                        {item.why_it_matches}
-                      </p>
-                    </div>
-                  )}
-
                   {/* Root Cause & Attack Mechanism */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="p-4 bg-er-surface border border-er-border rounded-er-sm space-y-1">
-                      <div className="text-xs font-mono font-bold text-er-danger uppercase">
+                  <div className="space-y-2">
+                    <div className="space-y-1">
+                      <div className="text-xs font-mono font-bold text-er-text uppercase">
                         Historical Root Cause:
                       </div>
                       <p className="text-xs text-er-text-secondary leading-relaxed">
-                        {item.root_cause || item.summary}
+                        {item.root_cause}
                       </p>
                     </div>
 
-                    <div className="p-4 bg-er-surface border border-er-border rounded-er-sm space-y-1">
+                    <div className="space-y-1 pt-1">
                       <div className="text-xs font-mono font-bold text-er-text uppercase">
-                        Attack Mechanism:
+                        Attack Vector &amp; Mechanism:
                       </div>
                       <p className="text-xs text-er-text-secondary leading-relaxed">
                         {item.attack_mechanism || "State corruption and exploitation via un-synchronized callback pathway."}
@@ -343,29 +428,257 @@ export default function InvestigationDetailPage() {
 
         {/* TAB 2: CODE CONTEXT */}
         {!loading && !error && activeTab === "code" && (
-          <div className="neo-card p-6 space-y-4">
-            <h2 className="font-display font-bold text-base text-er-text">
-              Source Code Context (Lines {data?.affected_code?.start_line || 1} - {data?.affected_code?.end_line || 1})
-            </h2>
-            <pre className="p-4 bg-er-code-bg text-er-code-text font-mono text-xs rounded-er-md border-2 border-er-border overflow-x-auto">
-              <code>{data?.affected_code?.code_snippet || "No source code snippet available."}</code>
-            </pre>
+          <div className="space-y-4">
+            <div className="neo-card p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="font-display font-bold text-base text-er-text flex items-center gap-2">
+                  <FileCode className="w-4 h-4 text-er-accent-dark" />
+                  <span>Source Code Context (Lines {data?.affected_code?.start_line || 1} - {data?.affected_code?.end_line || 1})</span>
+                </h2>
+                {!aiExplanation && (
+                  <button
+                    onClick={handleExplainWithAi}
+                    disabled={loadingExplain}
+                    className="neo-btn bg-purple-50 text-purple-900 border border-purple-300 text-xs font-bold px-3 py-1 flex items-center gap-1.5 shadow-er-sm hover:bg-purple-100"
+                  >
+                    {loadingExplain ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3 text-purple-600" />}
+                    <span>Explain with AI</span>
+                  </button>
+                )}
+              </div>
+              <pre className="p-4 bg-er-code-bg text-er-code-text font-mono text-xs rounded-er-md border-2 border-er-border overflow-x-auto">
+                <code>{data?.affected_code?.code_snippet || "No source code snippet available."}</code>
+              </pre>
+            </div>
           </div>
         )}
 
-        {/* TAB 3: REMEDIATION */}
+        {/* TAB 3: REMEDIATION (Includes Feature 2: Suggest Fix with AI) */}
         {!loading && !error && activeTab === "patch" && (
-          <div className="neo-card p-6 space-y-4">
-            <h2 className="font-display font-bold text-base text-er-text">
-              Remediation Plan
-            </h2>
-            <p className="text-xs text-er-text-secondary font-medium">
-              {data?.remediation.summary}
-            </p>
-            {data?.remediation.suggested_diff && (
-              <pre className="p-4 bg-er-code-bg text-er-code-text font-mono text-xs rounded-er-md border-2 border-er-border overflow-x-auto whitespace-pre">
-                <code>{data.remediation.suggested_diff}</code>
-              </pre>
+          <div className="space-y-6">
+            {/* Rule-based Standard Remediation */}
+            <div className="neo-card p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="font-display font-bold text-base text-er-text">
+                  Standard Remediation Guidance
+                </h2>
+                {!aiFix && (
+                  <button
+                    onClick={handleSuggestFixWithAi}
+                    disabled={loadingFix}
+                    className="neo-btn bg-emerald-50 text-emerald-900 border border-emerald-300 text-xs font-bold px-3 py-1 flex items-center gap-1.5 shadow-er-sm hover:bg-emerald-100"
+                  >
+                    {loadingFix ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3 text-emerald-600" />}
+                    <span>Suggest Fix with AI</span>
+                  </button>
+                )}
+              </div>
+              <p className="text-xs text-er-text-secondary font-medium">
+                {data?.remediation.summary}
+              </p>
+              {data?.remediation.suggested_diff && (
+                <pre className="p-4 bg-er-code-bg text-er-code-text font-mono text-xs rounded-er-md border-2 border-er-border overflow-x-auto whitespace-pre">
+                  <code>{data.remediation.suggested_diff}</code>
+                </pre>
+              )}
+            </div>
+
+            {/* Error banner for Fix */}
+            {fixError && (
+              <div className="neo-card p-4 bg-er-danger/10 border-2 border-er-danger text-xs font-mono text-er-danger flex items-center justify-between">
+                <span>{fixError}</span>
+                <button
+                  onClick={handleSuggestFixWithAi}
+                  className="neo-btn bg-er-surface border border-er-border px-2.5 py-1 text-[11px] font-bold"
+                >
+                  Retry
+                </button>
+              </div>
+            )}
+
+            {/* AI Fix Recommendation Card */}
+            {aiFix && (
+              <div className="neo-card p-6 border-2 border-emerald-400 bg-emerald-50/20 space-y-5 animate-fade-in-up">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b-2 border-emerald-200">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="w-5 h-5 text-emerald-600" />
+                    <span className="font-display font-bold text-base text-emerald-950">
+                      AI Fix Recommendation (Gemini Assistant)
+                    </span>
+                  </div>
+                  <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded-er-sm bg-emerald-100 text-emerald-800 border border-emerald-300">
+                    AI Suggested • Not Empirically Verified
+                  </span>
+                </div>
+
+                <div className="space-y-4">
+                  {/* Root Cause */}
+                  <div>
+                    <div className="text-xs font-mono font-bold text-er-text uppercase">Root Cause Analysis</div>
+                    <p className="text-xs text-er-text-secondary leading-relaxed pt-1">{aiFix.root_cause}</p>
+                  </div>
+
+                  {/* Recommended Remediation */}
+                  <div>
+                    <div className="text-xs font-mono font-bold text-er-text uppercase">Recommended Remediation</div>
+                    <p className="text-xs text-er-text-secondary leading-relaxed pt-1">{aiFix.recommended_remediation}</p>
+                  </div>
+
+                  {/* Suggested Code Snippet */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div className="text-xs font-mono font-bold text-emerald-900 uppercase">Suggested Corrected Solidity Code</div>
+                      <button
+                        onClick={() => handleCopyCode(aiFix.suggested_code)}
+                        className="neo-btn bg-er-surface border border-er-border text-xs px-2.5 py-1 flex items-center gap-1 shadow-er-sm hover:bg-er-surface-alt"
+                      >
+                        {copiedCode ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5 text-er-text-secondary" />}
+                        <span>{copiedCode ? "Copied" : "Copy Code"}</span>
+                      </button>
+                    </div>
+                    <pre className="p-4 bg-er-code-bg text-emerald-400 font-mono text-xs rounded-er-md border-2 border-emerald-400/40 overflow-x-auto whitespace-pre">
+                      <code>{aiFix.suggested_code}</code>
+                    </pre>
+                  </div>
+
+                  {/* Explanation of Changes */}
+                  <div>
+                    <div className="text-xs font-mono font-bold text-er-text uppercase">Explanation of Changes</div>
+                    <p className="text-xs text-er-text-secondary leading-relaxed pt-1">{aiFix.explanation_of_changes}</p>
+                  </div>
+
+                  {/* Side Effects & Compatibility */}
+                  <div>
+                    <div className="text-xs font-mono font-bold text-er-text uppercase">Potential Side Effects &amp; Compatibility Considerations</div>
+                    <p className="text-xs text-er-text-secondary leading-relaxed pt-1">{aiFix.side_effects_and_compatibility}</p>
+                  </div>
+
+                  {/* Safety & Verification Notice */}
+                  <div className="p-3.5 bg-amber-500/10 border-2 border-amber-400/40 rounded-er-sm text-xs font-mono text-amber-900 flex items-start gap-2.5">
+                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                    <div>
+                      <div className="font-bold">Empirical Safety Notice:</div>
+                      <p className="text-[11px] text-amber-800 pt-0.5 leading-relaxed">{aiFix.verification_notice}</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 4: FEATURE 1 — AI VULNERABILITY EXPLANATION */}
+        {!loading && !error && activeTab === "ai_explain" && (
+          <div className="space-y-6">
+            {!aiExplanation && !loadingExplain && !explainError && (
+              <div className="neo-card p-10 text-center space-y-4">
+                <Sparkles className="w-10 h-10 text-purple-600 mx-auto" />
+                <div className="font-display font-bold text-base text-er-text">
+                  Get Plain-Language Vulnerability Explanation with Gemini
+                </div>
+                <p className="text-xs font-mono text-er-text-secondary max-w-md mx-auto">
+                  Gemini analyzes this Slither static finding and the relevant source lines to explain why the code is vulnerable,
+                  how an attacker could exploit it, potential consequences, and why this finding matters.
+                </p>
+                <button
+                  onClick={handleExplainWithAi}
+                  className="neo-btn bg-purple-600 text-white font-bold text-xs px-5 py-2.5 shadow-er-sm hover:bg-purple-700 transition-colors"
+                >
+                  Generate AI Explanation
+                </button>
+              </div>
+            )}
+
+            {loadingExplain && (
+              <div className="neo-card p-12 text-center space-y-3">
+                <Loader2 className="w-8 h-8 animate-spin text-purple-600 mx-auto" />
+                <div className="font-display font-bold text-sm text-er-text">Analyzing vulnerability with Gemini...</div>
+                <p className="text-xs font-mono text-er-text-secondary">Referencing source lines and detector definitions.</p>
+              </div>
+            )}
+
+            {explainError && (
+              <div className="neo-card p-6 bg-er-danger/10 border-2 border-er-danger text-center font-mono text-xs text-er-danger space-y-3">
+                <div className="font-bold">AI Explanation Failed</div>
+                <p className="text-[11px] text-er-text-secondary">{explainError}</p>
+                <button
+                  onClick={handleExplainWithAi}
+                  className="neo-btn bg-er-surface border border-er-border text-er-text font-bold text-xs px-3 py-1.5"
+                >
+                  Retry
+                </button>
+              </div>
+            )}
+
+            {aiExplanation && (
+              <div className="neo-card p-6 border-2 border-purple-400 bg-purple-50/20 space-y-5 animate-fade-in-up">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b-2 border-purple-200">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="w-5 h-5 text-purple-600" />
+                    <span className="font-display font-bold text-base text-purple-950">
+                      Vulnerability Explanation (Gemini Assistant)
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {aiExplanation.referenced_lines && aiExplanation.referenced_lines.length > 0 && (
+                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-er-sm bg-purple-100 text-purple-800 border border-purple-300">
+                        Lines Referenced: {aiExplanation.referenced_lines.join(", ")}
+                      </span>
+                    )}
+                    <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded-er-sm bg-purple-100 text-purple-800 border border-purple-300">
+                      AI Generated
+                    </span>
+                  </div>
+                </div>
+
+                <div className="space-y-4 text-xs">
+                  {/* Summary */}
+                  <div>
+                    <div className="font-mono font-bold text-er-text uppercase text-[11px]">Overview</div>
+                    <p className="text-er-text-secondary leading-relaxed pt-1 text-xs sm:text-sm font-medium">
+                      {aiExplanation.summary}
+                    </p>
+                  </div>
+
+                  {/* Why Vulnerable */}
+                  <div className="p-3.5 bg-er-surface-alt border border-purple-200 rounded-er-sm space-y-1">
+                    <div className="font-mono font-bold text-purple-900 uppercase text-[11px]">Why the Code is Vulnerable</div>
+                    <p className="text-er-text-secondary leading-relaxed font-mono text-[11px]">
+                      {aiExplanation.why_vulnerable}
+                    </p>
+                  </div>
+
+                  {/* Exploit Scenario */}
+                  <div className="space-y-1">
+                    <div className="font-mono font-bold text-er-text uppercase text-[11px]">How an Attacker Could Exploit This</div>
+                    <p className="text-er-text-secondary leading-relaxed">
+                      {aiExplanation.exploit_scenario}
+                    </p>
+                  </div>
+
+                  {/* Consequences */}
+                  <div className="space-y-1">
+                    <div className="font-mono font-bold text-er-text uppercase text-[11px]">Potential Consequences</div>
+                    <p className="text-er-text-secondary leading-relaxed">
+                      {aiExplanation.consequences}
+                    </p>
+                  </div>
+
+                  {/* Importance */}
+                  <div className="space-y-1">
+                    <div className="font-mono font-bold text-er-text uppercase text-[11px]">Why This Finding Matters</div>
+                    <p className="text-er-text-secondary leading-relaxed">
+                      {aiExplanation.importance}
+                    </p>
+                  </div>
+
+                  {/* Disclaimer banner */}
+                  <div className="p-3 bg-purple-100/60 border border-purple-300 rounded-er-sm text-[11px] font-mono text-purple-900 flex items-center gap-2">
+                    <Info className="w-4 h-4 text-purple-600 shrink-0" />
+                    <span>{aiExplanation.disclaimer}</span>
+                  </div>
+                </div>
+              </div>
             )}
           </div>
         )}

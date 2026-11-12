@@ -3,9 +3,21 @@
 import React, { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { AppShell } from "@/components/layout/AppShell";
-import { Download, Printer, ShieldAlert, ShieldCheck, AlertCircle, RefreshCw } from "lucide-react";
-import { api } from "@/lib/api";
-import type { ReportSummary } from "@/types";
+import {
+  Download,
+  Printer,
+  ShieldAlert,
+  ShieldCheck,
+  AlertCircle,
+  RefreshCw,
+  Sparkles,
+  Loader2,
+  Info,
+  CheckCircle2,
+  ListOrdered
+} from "lucide-react";
+import { api, generateReportAiSummary } from "@/lib/api";
+import type { ReportSummary, ReportExecutiveSummaryResponse } from "@/types";
 
 export default function ReportDetailPage() {
   const params = useParams();
@@ -14,6 +26,11 @@ export default function ReportDetailPage() {
   const [report, setReport] = useState<ReportSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // Gemini Feature 3: AI Executive Summary state
+  const [aiSummary, setAiSummary] = useState<ReportExecutiveSummaryResponse | null>(null);
+  const [loadingAiSummary, setLoadingAiSummary] = useState(false);
+  const [aiSummaryError, setAiSummaryError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!analysisId) return;
@@ -26,6 +43,9 @@ export default function ReportDetailPage() {
         const data = await api.getReport(analysisId);
         if (mounted) {
           setReport(data);
+          if (data.ai_executive_summary) {
+            setAiSummary(data.ai_executive_summary);
+          }
         }
       } catch (err: unknown) {
         if (mounted) {
@@ -44,10 +64,26 @@ export default function ReportDetailPage() {
     };
   }, [analysisId]);
 
+  const handleGenerateAiSummary = async () => {
+    if (!analysisId) return;
+    try {
+      setLoadingAiSummary(true);
+      setAiSummaryError(null);
+      const summary = await generateReportAiSummary(analysisId);
+      setAiSummary(summary);
+    } catch (err: unknown) {
+      const e = err as Error;
+      setAiSummaryError(e.message || "Failed to generate AI executive summary. Check Gemini configuration.");
+    } finally {
+      setLoadingAiSummary(false);
+    }
+  };
+
   const handleDownloadMarkdown = () => {
     if (!analysisId) return;
     const base = process.env.NEXT_PUBLIC_API_URL || "";
-    window.open(`${base}/api/v1/reports/${analysisId}/markdown`, "_blank");
+    const query = aiSummary ? "?include_ai_summary=true" : "";
+    window.open(`${base}/api/v1/reports/${analysisId}/markdown${query}`, "_blank");
   };
 
   const handlePrint = () => {
@@ -58,7 +94,7 @@ export default function ReportDetailPage() {
     <AppShell>
       <div className="max-w-4xl mx-auto space-y-6 animate-fade-in-up">
         {/* Header Actions */}
-        <div className="flex items-center justify-between pb-4 border-b-2 border-er-border">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b-2 border-er-border">
           <div>
             <div className="flex items-center gap-2">
               <h1 className="font-display text-2xl font-black text-er-text tracking-tight">
@@ -71,7 +107,21 @@ export default function ReportDetailPage() {
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center flex-wrap gap-2">
+            <button
+              onClick={handleGenerateAiSummary}
+              disabled={loadingAiSummary || loading || !report}
+              className="neo-btn bg-purple-50 text-purple-900 border-2 border-purple-300 text-xs font-bold px-3 py-1.5 flex items-center gap-1.5 shadow-er-sm hover:bg-purple-100 disabled:opacity-50"
+              title="Generate an AI-driven executive summary with Gemini"
+            >
+              {loadingAiSummary ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-purple-600" />
+              ) : (
+                <Sparkles className="w-3.5 h-3.5 text-purple-600" />
+              )}
+              <span>{loadingAiSummary ? "Synthesizing..." : aiSummary ? "Regenerate AI Summary" : "Generate AI Summary"}</span>
+            </button>
+
             <button
               onClick={handlePrint}
               disabled={loading || !report}
@@ -109,106 +159,204 @@ export default function ReportDetailPage() {
           </div>
         )}
 
+        {/* AI Summary Error Banner */}
+        {aiSummaryError && (
+          <div className="neo-card p-4 bg-er-danger/10 border-2 border-er-danger text-xs font-mono text-er-danger flex items-center justify-between">
+            <span>{aiSummaryError}</span>
+            <button
+              onClick={handleGenerateAiSummary}
+              className="neo-btn bg-er-surface border border-er-border px-2 py-0.5 text-[11px] font-bold"
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
         {/* Report Content */}
         {!loading && !error && report && (
-          <div className="neo-card p-8 space-y-6 bg-er-surface">
-            <div className="flex justify-between items-center pb-4 border-b-2 border-er-border">
-              <div>
-                <div className="font-display font-bold text-lg text-er-text">Executive Summary</div>
-                <div className="text-xs font-mono text-er-text-secondary">
-                  Project: {report.project_name} | Scan ID: {report.analysis_id.slice(0, 8)}
+          <div className="space-y-6">
+            {/* Quantitative Summary Card */}
+            <div className="neo-card p-8 space-y-6 bg-er-surface">
+              <div className="flex justify-between items-center pb-4 border-b-2 border-er-border">
+                <div>
+                  <div className="font-display font-bold text-lg text-er-text">Audit Scope &amp; Posture</div>
+                  <div className="text-xs font-mono text-er-text-secondary">
+                    Project: {report.project_name} | Scan ID: {report.analysis_id.slice(0, 8)}
+                  </div>
+                </div>
+                <div className="text-right">
+                  <span
+                    className={`text-[11px] font-mono font-bold uppercase px-2 py-0.5 rounded-er-sm border border-er-border ${
+                      report.critical_count > 0
+                        ? "bg-er-danger text-white"
+                        : report.high_count > 0
+                        ? "bg-er-warning text-er-text"
+                        : "bg-er-accent text-er-text"
+                    }`}
+                  >
+                    {report.critical_count > 0 ? "Risk: Critical" : report.high_count > 0 ? "Risk: High" : "Risk: Low"}
+                  </span>
                 </div>
               </div>
-              <div className="text-right">
-                <span
-                  className={`text-[11px] font-mono font-bold uppercase px-2 py-0.5 rounded-er-sm border border-er-border ${
-                    report.critical_count > 0
-                      ? "bg-er-danger text-white"
-                      : report.high_count > 0
-                      ? "bg-er-warning text-er-text"
-                      : "bg-er-accent text-er-text"
-                  }`}
-                >
-                  {report.critical_count > 0 ? "Risk: Critical" : report.high_count > 0 ? "Risk: High" : "Risk: Low"}
-                </span>
+
+              {/* Findings Count Summary Grid */}
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                <div className="p-3 bg-er-surface-alt border border-er-border rounded-er-sm text-center">
+                  <div className="text-lg font-mono font-black text-er-danger">{report.critical_count}</div>
+                  <div className="text-[10px] font-mono uppercase text-er-text-secondary">Critical</div>
+                </div>
+                <div className="p-3 bg-er-surface-alt border border-er-border rounded-er-sm text-center">
+                  <div className="text-lg font-mono font-black text-amber-500">{report.high_count}</div>
+                  <div className="text-[10px] font-mono uppercase text-er-text-secondary">High</div>
+                </div>
+                <div className="p-3 bg-er-surface-alt border border-er-border rounded-er-sm text-center">
+                  <div className="text-lg font-mono font-black text-yellow-600">{report.medium_count}</div>
+                  <div className="text-[10px] font-mono uppercase text-er-text-secondary">Medium</div>
+                </div>
+                <div className="p-3 bg-er-surface-alt border border-er-border rounded-er-sm text-center">
+                  <div className="text-lg font-mono font-black text-blue-500">{report.low_count}</div>
+                  <div className="text-[10px] font-mono uppercase text-er-text-secondary">Low</div>
+                </div>
+                <div className="p-3 bg-er-surface-alt border border-er-border rounded-er-sm text-center">
+                  <div className="text-lg font-mono font-black text-er-text">{report.informational_count}</div>
+                  <div className="text-[10px] font-mono uppercase text-er-text-secondary">Info</div>
+                </div>
               </div>
+
+              <p className="text-xs sm:text-sm text-er-text-secondary leading-relaxed font-medium">
+                The contract <span className="font-mono font-bold text-er-text">{report.contract_name}</span> (compiler version {report.compiler_version})
+                underwent automated structural analysis and vulnerability pattern matching. Total identified findings: {report.total_findings}.
+              </p>
             </div>
 
-            {/* Findings Count Summary Grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-              <div className="p-3 bg-er-surface-alt border border-er-border rounded-er-sm text-center">
-                <div className="text-lg font-mono font-black text-er-danger">{report.critical_count}</div>
-                <div className="text-[10px] font-mono uppercase text-er-text-secondary">Critical</div>
-              </div>
-              <div className="p-3 bg-er-surface-alt border border-er-border rounded-er-sm text-center">
-                <div className="text-lg font-mono font-black text-amber-500">{report.high_count}</div>
-                <div className="text-[10px] font-mono uppercase text-er-text-secondary">High</div>
-              </div>
-              <div className="p-3 bg-er-surface-alt border border-er-border rounded-er-sm text-center">
-                <div className="text-lg font-mono font-black text-yellow-600">{report.medium_count}</div>
-                <div className="text-[10px] font-mono uppercase text-er-text-secondary">Medium</div>
-              </div>
-              <div className="p-3 bg-er-surface-alt border border-er-border rounded-er-sm text-center">
-                <div className="text-lg font-mono font-black text-blue-500">{report.low_count}</div>
-                <div className="text-[10px] font-mono uppercase text-er-text-secondary">Low</div>
-              </div>
-              <div className="p-3 bg-er-surface-alt border border-er-border rounded-er-sm text-center">
-                <div className="text-lg font-mono font-black text-er-text">{report.informational_count}</div>
-                <div className="text-[10px] font-mono uppercase text-er-text-secondary">Info</div>
-              </div>
-            </div>
-
-            <p className="text-xs sm:text-sm text-er-text-secondary leading-relaxed font-medium">
-              The contract <span className="font-mono font-bold text-er-text">{report.contract_name}</span> (compiler version {report.compiler_version})
-              underwent automated structural analysis and vulnerability pattern matching. Total identified findings: {report.total_findings}.
-            </p>
-
-            {/* Finding Breakdown */}
-            <div className="space-y-4 pt-2">
-              <h3 className="font-display font-bold text-sm text-er-text">Detailed Finding Breakdown</h3>
-              {report.findings.length === 0 ? (
-                <div className="p-4 bg-er-surface-alt border border-er-border rounded-er-md space-y-1">
+            {/* AI-Generated Executive Summary Card (Feature 3) */}
+            {aiSummary && (
+              <div className="neo-card p-6 border-2 border-purple-400 bg-purple-50/20 space-y-5 animate-fade-in-up">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b-2 border-purple-200">
                   <div className="flex items-center gap-2">
-                    <ShieldCheck className="w-5 h-5 text-er-accent" />
-                    <span className="text-xs text-er-text font-mono font-bold">
-                      {report.summary || "No supported vulnerabilities detected by the current analysis."}
+                    <Sparkles className="w-5 h-5 text-purple-600" />
+                    <span className="font-display font-bold text-base text-purple-950">
+                      AI Executive Summary (Gemini Assistant)
                     </span>
                   </div>
-                  <p className="text-[11px] text-er-text-secondary font-mono pl-7">
-                    Note: This does not prove the contract is secure or free of vulnerabilities outside the supported rule set.
-                  </p>
+                  <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded-er-sm bg-purple-100 text-purple-800 border border-purple-300">
+                    AI Generated • Slither &amp; Replay Grounded
+                  </span>
                 </div>
-              ) : (
-                report.findings.map((finding, idx) => (
-                  <div key={finding.id || idx} className="p-4 bg-er-surface-alt border-2 border-er-border rounded-er-md space-y-2">
-                    <div className="flex justify-between items-center text-xs font-mono font-bold">
-                      <div className="flex items-center gap-2">
-                        {finding.severity === "critical" || finding.severity === "high" ? (
-                          <ShieldAlert className="w-4 h-4 text-er-danger" />
-                        ) : (
-                          <AlertCircle className="w-4 h-4 text-er-warning" />
-                        )}
-                        <span className={finding.severity === "critical" ? "text-er-danger" : "text-er-text"}>
-                          {finding.title}
-                        </span>
+
+                <div className="space-y-4 text-xs">
+                  {/* Audit Overview */}
+                  <div>
+                    <div className="font-mono font-bold text-purple-900 uppercase text-[11px]">Audit Overview</div>
+                    <p className="text-er-text-secondary leading-relaxed pt-1 text-xs sm:text-sm font-medium">
+                      {aiSummary.audit_overview}
+                    </p>
+                  </div>
+
+                  {/* Important Vulnerabilities */}
+                  {aiSummary.important_vulnerabilities && aiSummary.important_vulnerabilities.length > 0 && (
+                    <div className="space-y-1.5">
+                      <div className="font-mono font-bold text-purple-900 uppercase text-[11px]">Key Detected Vulnerabilities</div>
+                      <ul className="space-y-1 pl-4 list-disc text-er-text-secondary">
+                        {aiSummary.important_vulnerabilities.map((v, i) => (
+                          <li key={i} className="leading-relaxed">{v}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {/* Major Security Risks */}
+                  {aiSummary.major_security_risks && aiSummary.major_security_risks.length > 0 && (
+                    <div className="space-y-1.5">
+                      <div className="font-mono font-bold text-purple-900 uppercase text-[11px]">Major Security Risks</div>
+                      <ul className="space-y-1 pl-4 list-disc text-er-text-secondary">
+                        {aiSummary.major_security_risks.map((r, i) => (
+                          <li key={i} className="leading-relaxed">{r}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {/* Exploit Replay Outcomes */}
+                  <div className="p-3.5 bg-er-surface-alt border border-purple-200 rounded-er-sm space-y-1">
+                    <div className="font-mono font-bold text-purple-900 uppercase text-[11px]">Exploit Replay Outcomes</div>
+                    <p className="text-er-text-secondary leading-relaxed font-mono text-[11px]">
+                      {aiSummary.exploit_replay_outcomes}
+                    </p>
+                  </div>
+
+                  {/* Recommended Next Steps */}
+                  {aiSummary.recommended_next_steps && aiSummary.recommended_next_steps.length > 0 && (
+                    <div className="space-y-1.5">
+                      <div className="font-mono font-bold text-purple-900 uppercase text-[11px] flex items-center gap-1.5">
+                        <ListOrdered className="w-3.5 h-3.5 text-purple-600" />
+                        <span>Recommended Next Steps</span>
                       </div>
-                      <span className="text-er-text-secondary">
-                        {finding.file_path}:{finding.line_number || "Global"}
+                      <ol className="space-y-1 pl-4 list-decimal text-er-text-secondary">
+                        {aiSummary.recommended_next_steps.map((s, i) => (
+                          <li key={i} className="leading-relaxed font-medium">{s}</li>
+                        ))}
+                      </ol>
+                    </div>
+                  )}
+
+                  {/* Disclaimer banner */}
+                  <div className="p-3 bg-purple-100/60 border border-purple-300 rounded-er-sm text-[11px] font-mono text-purple-900 flex items-center gap-2">
+                    <Info className="w-4 h-4 text-purple-600 shrink-0" />
+                    <span>{aiSummary.disclaimer}</span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Detailed Findings Breakdown */}
+            <div className="neo-card p-8 space-y-6 bg-er-surface">
+              <div className="space-y-4">
+                <h3 className="font-display font-bold text-sm text-er-text">Detailed Finding Breakdown</h3>
+                {report.findings.length === 0 ? (
+                  <div className="p-4 bg-er-surface-alt border border-er-border rounded-er-md space-y-1">
+                    <div className="flex items-center gap-2">
+                      <ShieldCheck className="w-5 h-5 text-er-accent" />
+                      <span className="text-xs text-er-text font-mono font-bold">
+                        {report.summary || "No supported vulnerabilities detected by the current analysis."}
                       </span>
                     </div>
-
-                    <p className="text-xs text-er-text-secondary leading-relaxed">
-                      {finding.description}
+                    <p className="text-[11px] text-er-text-secondary font-mono pl-7">
+                      Note: This does not prove the contract is secure or free of vulnerabilities outside the supported rule set.
                     </p>
-
-                    {finding.remediation_guidance && (
-                      <div className="text-[11px] p-2 bg-er-surface border border-er-border rounded-er-sm text-er-text font-mono">
-                        <span className="font-bold">Remediation: </span>{finding.remediation_guidance}
-                      </div>
-                    )}
                   </div>
-                ))
-              )}
+                ) : (
+                  report.findings.map((finding, idx) => (
+                    <div key={finding.id || idx} className="p-4 bg-er-surface-alt border-2 border-er-border rounded-er-md space-y-2">
+                      <div className="flex justify-between items-center text-xs font-mono font-bold">
+                        <div className="flex items-center gap-2">
+                          {finding.severity === "critical" || finding.severity === "high" ? (
+                            <ShieldAlert className="w-4 h-4 text-er-danger" />
+                          ) : (
+                            <AlertCircle className="w-4 h-4 text-er-warning" />
+                          )}
+                          <span className={finding.severity === "critical" ? "text-er-danger" : "text-er-text"}>
+                            {finding.title}
+                          </span>
+                        </div>
+                        <span className="text-er-text-secondary">
+                          {finding.file_path}:{finding.line_number || "Global"}
+                        </span>
+                      </div>
+
+                      <p className="text-xs text-er-text-secondary leading-relaxed">
+                        {finding.description}
+                      </p>
+
+                      {finding.remediation_guidance && (
+                        <div className="text-[11px] p-2 bg-er-surface border border-er-border rounded-er-sm text-er-text font-mono">
+                          <span className="font-bold">Remediation: </span>{finding.remediation_guidance}
+                        </div>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
             </div>
           </div>
         )}
