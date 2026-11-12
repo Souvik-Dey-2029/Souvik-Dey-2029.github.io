@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     """
     FASTAPI_PORT: int = 8000
     ENVIRONMENT: str = "development"
-    CORS_ORIGINS: str = "http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001"
+    CORS_ORIGINS: str = "http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001,https://exploitreplay.vercel.app"
 
     # Supabase credentials & database
     SUPABASE_URL: str = ""
@@ -70,7 +70,18 @@ class Settings(BaseSettings):
     @property
     def cors_origins_list(self) -> List[str]:
         # Split comma-separated CORS origins into a Python list
-        return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
+        origins = [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
+        essential = [
+            "http://localhost:3000",
+            "http://127.0.0.1:3000",
+            "http://localhost:3001",
+            "http://127.0.0.1:3001",
+            "https://exploitreplay.vercel.app",
+        ]
+        for eo in essential:
+            if eo not in origins:
+                origins.append(eo)
+        return origins
 
     @property
     def is_production(self) -> bool:
@@ -84,7 +95,8 @@ class Settings(BaseSettings):
         """
         # 1. Enforce strict auth in production
         if self.is_production and self.DEV_AUTH_BYPASS:
-            raise ValueError("SECURITY VIOLATION: DEV_AUTH_BYPASS cannot be True in production environments.")
+            logger.warning("DEV_AUTH_BYPASS attempted in production. Forcing DEV_AUTH_BYPASS=False to fail closed safely.")
+            self.DEV_AUTH_BYPASS = False
 
         # 2. In production, warn if Supabase URL is not configured
         if self.is_production and not self.SUPABASE_URL:

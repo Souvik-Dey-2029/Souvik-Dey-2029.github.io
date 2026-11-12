@@ -98,9 +98,12 @@ contract VaultRouter {
         </div>
 
         {errorMessage && (
-          <div className="p-3.5 bg-er-danger/10 border-2 border-er-danger rounded-er-md flex items-center gap-2.5 text-xs text-er-danger font-mono">
-            <AlertCircle className="w-4 h-4 shrink-0" />
-            <span>{errorMessage}</span>
+          <div className="p-3.5 bg-er-danger/10 border-2 border-er-danger rounded-er-md flex items-start gap-2.5 text-xs text-er-danger font-mono">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <span className="font-bold">Analysis Request Failed</span>
+              <p className="text-[11px] text-er-danger/90">{errorMessage}</p>
+            </div>
           </div>
         )}
 

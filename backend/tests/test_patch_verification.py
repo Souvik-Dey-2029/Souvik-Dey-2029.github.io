@@ -409,6 +409,11 @@ class TestPatchVerificationMocked:
 class TestPatchVerificationEndToEndMocked:
     """Full execute_patch_verification flow, mocked Forge."""
 
+    @pytest.fixture(autouse=True)
+    def disable_remote_service(self, monkeypatch):
+        from app.core.config import settings
+        monkeypatch.setattr(settings, "FOUNDRY_EXECUTION_SERVICE_URL", None)
+
     @pytest.mark.asyncio
     async def test_full_flow_exploit_not_reproduced_returns_inconclusive(self):
         """If exploit cannot be reproduced on vulnerable contract, verdict is INCONCLUSIVE."""

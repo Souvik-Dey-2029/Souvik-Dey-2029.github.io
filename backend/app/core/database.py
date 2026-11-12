@@ -1,14 +1,22 @@
 import os
+import logging
 from typing import AsyncGenerator
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
 from sqlalchemy.orm import declarative_base
 from app.core.config import settings
 
+logger = logging.getLogger("exploitreplay.database")
+
 # Determine the database engine URL
 db_url = settings.DATABASE_URL
 # If placeholder from .env.example is still present, fall back to SQLite for local execution
 if "your-project-ref" in db_url or not db_url:
-    db_url = "sqlite+aiosqlite:///./exploitreplay.db"
+    # On serverless platforms (Vercel, AWS Lambda), the filesystem is read-only except /tmp
+    if os.getenv("VERCEL") or os.environ.get("AWS_LAMBDA_FUNCTION_NAME"):
+        db_url = "sqlite+aiosqlite:////tmp/exploitreplay.db"
+    else:
+        db_url = "sqlite+aiosqlite:///./exploitreplay.db"
+
 # Convert standard postgres:// or postgresql:// to postgresql+asyncpg:// if needed
 if db_url.startswith("postgres://"):
     db_url = db_url.replace("postgres://", "postgresql+asyncpg://", 1)
@@ -71,11 +79,14 @@ async def init_db() -> None:
     In Supabase PostgreSQL, schema is managed via migrations (not create_all).
     For SQLite local test fixtures, create_all is called as a fallback.
     """
-    if "sqlite" in db_url:
-        async with engine.begin() as connection:
-            await connection.run_sync(Base.metadata.create_all)
-    else:
-        # Verify connection to Supabase PostgreSQL without attempting to re-create tables
-        async with engine.connect() as connection:
-            from sqlalchemy import text
-            await connection.execute(text("SELECT 1"))
+    try:
+        if "sqlite" in db_url:
+            async with engine.begin() as connection:
+                await connection.run_sync(Base.metadata.create_all)
+        else:
+            # Verify connection to Supabase PostgreSQL without attempting to re-create tables
+            async with engine.connect() as connection:
+                from sqlalchemy import text
+                await connection.execute(text("SELECT 1"))
+    except Exception as exc:
+        logger.warning("Database init_db warning (non-fatal): %s", exc)

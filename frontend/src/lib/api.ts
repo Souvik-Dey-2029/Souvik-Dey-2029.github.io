@@ -25,7 +25,8 @@ import type {
 
 // In production on Vercel (same-origin), API_BASE_URL is empty so fetch requests use relative paths (`/api/v1/...`).
 // In local development, defaults to process.env.NEXT_PUBLIC_API_URL or relative.
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "";
+const rawApiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "";
+const API_BASE_URL = rawApiBaseUrl.replace(/\/+$/, "");
 
 /**
  * Performs authenticated HTTP requests to the FastAPI backend.
@@ -53,10 +54,28 @@ async function apiRequest<T>(
   }
 
   const url = `${API_BASE_URL}${endpoint}`;
-  const response = await fetch(url, {
-    ...options,
-    headers,
-  });
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      ...options,
+      headers,
+    });
+  } catch (networkErr: unknown) {
+    const err = networkErr as Error;
+    const isFetchFailure =
+      err.name === "TypeError" ||
+      err.message?.toLowerCase().includes("fetch") ||
+      err.message?.toLowerCase().includes("network");
+
+    if (isFetchFailure) {
+      throw new Error(
+        `Unable to reach ExploitReplay API service (${url || endpoint}). ` +
+        `The backend service may be initializing, cold-starting, or unreachable due to network restrictions. ` +
+        `Please verify your connection and try again in a few moments.`
+      );
+    }
+    throw err;
+  }
 
   // Handle 401 Unauthorized responses with single retry after refreshing token
   if (response.status === 401 && !isRetry) {
@@ -91,9 +110,18 @@ async function apiRequest<T>(
           typeof errorJson.detail === "string"
             ? errorJson.detail
             : JSON.stringify(errorJson.detail);
+      } else if (errorJson.error) {
+        errorMessage = `${errorJson.error}: ${errorJson.detail || ""}`;
       }
     } catch {
-      // Use fallback error message
+      try {
+        const text = await response.text();
+        if (text.includes("FUNCTION_INVOCATION_FAILED")) {
+          errorMessage = "FastAPI backend function initialization failed on Vercel. Check backend environment variables.";
+        }
+      } catch {
+        // Use fallback error message
+      }
     }
     throw new Error(errorMessage);
   }
