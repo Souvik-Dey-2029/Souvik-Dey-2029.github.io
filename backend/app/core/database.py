@@ -9,13 +9,13 @@ logger = logging.getLogger("exploitreplay.database")
 
 # Determine the database engine URL
 db_url = settings.DATABASE_URL
-# If placeholder from .env.example is still present, fall back to SQLite for local execution
-if "your-project-ref" in db_url or not db_url:
-    # On serverless platforms (Vercel, AWS Lambda), the filesystem is read-only except /tmp
-    if os.getenv("VERCEL") or os.environ.get("AWS_LAMBDA_FUNCTION_NAME"):
-        db_url = "sqlite+aiosqlite:////tmp/exploitreplay.db"
-    else:
-        db_url = "sqlite+aiosqlite:///./exploitreplay.db"
+# If placeholder from .env.example is still present or empty, fall back to SQLite for local execution
+if not db_url or "your-project-ref" in db_url:
+    db_url = "sqlite+aiosqlite:///./exploitreplay.db"
+
+# On serverless platforms (Vercel, AWS Lambda), the filesystem is read-only except /tmp
+if "sqlite" in db_url and (os.getenv("VERCEL") or os.environ.get("AWS_LAMBDA_FUNCTION_NAME")):
+    db_url = "sqlite+aiosqlite:////tmp/exploitreplay.db"
 
 # Convert standard postgres:// or postgresql:// to postgresql+asyncpg:// if needed
 if db_url.startswith("postgres://"):
@@ -63,10 +63,22 @@ AsyncSessionLocal = async_sessionmaker(
 # Base class for SQLAlchemy ORM models
 Base = declarative_base()
 
+_db_initialized = False
+
+async def ensure_db_initialized() -> None:
+    """
+    Guarantees database schema is initialized on first access (especially on serverless cold starts).
+    """
+    global _db_initialized
+    if not _db_initialized:
+        await init_db()
+        _db_initialized = True
+
 async def get_db() -> AsyncGenerator[AsyncSession, None]:
     """
     FastAPI dependency that yields an active database session and ensures cleanup.
     """
+    await ensure_db_initialized()
     async with AsyncSessionLocal() as session:
         try:
             yield session
@@ -75,14 +87,17 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
 
 async def init_db() -> None:
     """
-    Ensures connectivity to the database on application startup.
-    In Supabase PostgreSQL, schema is managed via migrations (not create_all).
-    For SQLite local test fixtures, create_all is called as a fallback.
+    Ensures connectivity to the database and registers all entity models.
+    In Supabase PostgreSQL, schema is managed via migrations.
+    For SQLite (local or serverless /tmp), create_all creates all registered tables.
     """
     try:
+        # Import entities to ensure all SQLAlchemy models register on Base.metadata
+        import app.models.entities  # noqa: F401
         if "sqlite" in db_url:
             async with engine.begin() as connection:
                 await connection.run_sync(Base.metadata.create_all)
+            logger.info("SQLite database schema initialized at %s", db_url)
         else:
             # Verify connection to Supabase PostgreSQL without attempting to re-create tables
             async with engine.connect() as connection:
