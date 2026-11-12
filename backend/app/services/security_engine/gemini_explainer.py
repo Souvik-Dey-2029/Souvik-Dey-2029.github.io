@@ -10,6 +10,7 @@ import json
 import urllib.request
 import logging
 from typing import Dict, Any, Optional
+from app.core.config import settings
 
 logger = logging.getLogger("exploitreplay.security_engine.gemini")
 
@@ -23,7 +24,7 @@ class GeminiSecurityExplainer:
 
     @classmethod
     def is_configured(cls) -> bool:
-        return bool(os.environ.get("GEMINI_API_KEY"))
+        return bool(settings.GEMINI_API_KEY or os.environ.get("GEMINI_API_KEY"))
 
     @classmethod
     def generate_remediation_guidance(
@@ -33,7 +34,7 @@ class GeminiSecurityExplainer:
         code_snippet: str,
         contract_name: str
     ) -> Dict[str, Any]:
-        api_key = os.environ.get("GEMINI_API_KEY")
+        api_key = settings.GEMINI_API_KEY or os.environ.get("GEMINI_API_KEY")
         if not api_key:
             return {
                 "available": False,
@@ -51,7 +52,7 @@ class GeminiSecurityExplainer:
             f"Format as JSON: {{\"explanation\": \"...\", \"suggested_patch\": \"...\"}}"
         )
 
-        model_name = os.environ.get("GEMINI_MODEL") or "google/gemini-2.5-flash"
+        model_name = settings.GEMINI_MODEL or os.environ.get("GEMINI_MODEL") or "google/gemini-2.5-flash"
 
         try:
             # Check if this is an OpenRouter key (e.g., starts with sk-or-v1- or explicit model format)
