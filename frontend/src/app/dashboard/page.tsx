@@ -72,7 +72,7 @@ export default function DashboardPage() {
 
           <div className="flex items-center gap-3">
             <div className="border-2 border-er-border bg-er-surface px-3 py-1.5 rounded-er-md shadow-er-sm text-xs font-mono font-bold text-er-text">
-              Last 7 Days ▾
+              Last 14 Days ▾
             </div>
             <Link
               href="/analyses/new"
